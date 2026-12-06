@@ -3,12 +3,13 @@ use laravel::db;
 use laravel::http::{Created, NoContent};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::Sometimes;
+use laravel::validation::{Sometimes, invalid};
 
 use crate::models::{Group, User};
 
 #[laravel::input(fills = Group)]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct NewGroup {
     #[validate(required, max_length(255), unique(Group::name))]
     pub name: String,
@@ -16,8 +17,10 @@ pub struct NewGroup {
 
 #[laravel::input(fills = Group)]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct UpdateGroup {
-    #[validate(required, max_length(255), unique(Group::name, ignore = route("group")))]
+    #[validate(required, max_length(255))]
+    #[schemars(with = "Option<String>")]
     pub name: Sometimes<String>,
 }
 
@@ -37,6 +40,16 @@ pub async fn update(
     mut group: Group,
     Valid(input): Valid<UpdateGroup>,
 ) -> laravel::Result<Json<Group>> {
+    // Checked here rather than with `unique(.., ignore = route(..))` so the MCP tools, which have no route, can call this.
+    if let Some(name) = input.name.present()
+        && Group::query()
+            .filter(Group::name.eq(name) & Group::id.ne(group.id))
+            .exists()
+            .await?
+    {
+        invalid!(name => "The name has already been taken.");
+    }
+
     update!(group { ..&input }).await?;
 
     Ok(Json(group))

@@ -3,12 +3,13 @@ use laravel::db;
 use laravel::http::{Created, NoContent};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::Sometimes;
+use laravel::validation::{Sometimes, invalid};
 
 use crate::models::{Store, User};
 
 #[laravel::input(fills = Store)]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct NewStore {
     #[validate(required, max_length(255), unique(Store::name))]
     pub name: String,
@@ -16,8 +17,10 @@ pub struct NewStore {
 
 #[laravel::input(fills = Store)]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct UpdateStore {
-    #[validate(required, max_length(255), unique(Store::name, ignore = route("store")))]
+    #[validate(required, max_length(255))]
+    #[schemars(with = "Option<String>")]
     pub name: Sometimes<String>,
 }
 
@@ -37,6 +40,16 @@ pub async fn update(
     mut store: Store,
     Valid(input): Valid<UpdateStore>,
 ) -> laravel::Result<Json<Store>> {
+    // Checked here rather than with `unique(.., ignore = route(..))` so the MCP tools, which have no route, can call this.
+    if let Some(name) = input.name.present()
+        && Store::query()
+            .filter(Store::name.eq(name) & Store::id.ne(store.id))
+            .exists()
+            .await?
+    {
+        invalid!(name => "The name has already been taken.");
+    }
+
     update!(store { ..&input }).await?;
 
     Ok(Json(store))

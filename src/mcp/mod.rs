@@ -1,6 +1,8 @@
 pub mod account;
+pub mod catalogue;
 pub mod items;
 pub mod lists;
+pub mod tags;
 
 use laravel::auth::Authenticated;
 use laravel_mcp::{Middleware, Next, Request, Response};

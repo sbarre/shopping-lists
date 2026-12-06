@@ -2,7 +2,7 @@ use laravel::auth::Authenticate;
 use laravel_mcp::{Mcp, tool};
 
 use crate::http::middleware::ApiKeys;
-use crate::mcp::{KeyHolder, account, items, lists};
+use crate::mcp::{KeyHolder, account, catalogue, items, lists, tags};
 
 pub fn register(mcp: &mut Mcp) {
     mcp.server("lists")
@@ -66,6 +66,51 @@ pub fn register(mcp: &mut Mcp) {
         .tool(
             tool("remove_item", items::remove_item)
                 .description("Take an item off a list. It stays in the catalogue and can be added again.")
+                .destructive(),
+        )
+        .tool(
+            tool("search_items", catalogue::search_items)
+                .description(
+                    "Search the household catalogue by name: a case-insensitive substring. store and group filters \
+                     also return items with no store or group.",
+                )
+                .read_only(),
+        )
+        .tool(
+            tool("get_item_history", catalogue::get_item_history)
+                .description("An item's changes on the lists you can see, newest first, with who made them.")
+                .read_only(),
+        )
+        .tool(
+            tool("get_activity", catalogue::get_activity)
+                .description(
+                    "Recent changes across the lists you can see, newest first, 100 at a time; pass before (an \
+                     event id) for older ones.",
+                )
+                .read_only(),
+        )
+        .tool(
+            tool("list_groups", tags::list_groups)
+                .description("Every group (a category such as an aisle), alphabetically.")
+                .read_only(),
+        )
+        .tool(tool("create_group", tags::create_group).description("Create a group. Names are unique."))
+        .tool(tool("rename_group", tags::rename_group).description("Rename a group."))
+        .tool(
+            tool("delete_group", tags::delete_group)
+                .description("Delete a group. Items and lists keep existing and only lose it.")
+                .destructive(),
+        )
+        .tool(
+            tool("list_stores", tags::list_stores)
+                .description("Every store, alphabetically.")
+                .read_only(),
+        )
+        .tool(tool("create_store", tags::create_store).description("Create a store. Names are unique."))
+        .tool(tool("rename_store", tags::rename_store).description("Rename a store."))
+        .tool(
+            tool("delete_store", tags::delete_store)
+                .description("Delete a store. Items and lists keep existing and only lose it.")
                 .destructive(),
         )
         .http("/api/mcp")

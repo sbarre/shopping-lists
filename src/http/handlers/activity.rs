@@ -10,6 +10,7 @@ use crate::models::{Item, ItemEvent, List, Person, User};
 const PAGE_SIZE: u64 = 100;
 
 #[laravel::query]
+#[derive(schemars::JsonSchema)]
 pub struct ActivityPage {
     pub before: Option<i64>,
 }

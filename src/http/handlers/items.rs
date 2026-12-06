@@ -250,6 +250,7 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, list: List, item:
 }
 
 #[laravel::query]
+#[derive(schemars::JsonSchema)]
 pub struct SearchItems {
     pub q: Option<String>,
     #[validate(exists(Store::id))]
