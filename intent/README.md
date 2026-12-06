@@ -24,15 +24,18 @@ the `laravel` console, not by the app's HTTP surface.
   exception, never the default. See `models.md` for access rules.
 - Groups and stores are global (not per-list), optional, and deletable;
   deleting one disassociates its items rather than deleting them.
-- Items belong to exactly one list. Purchase state is a simple boolean toggle.
-- Item mutations are auditable: who added an item, and every later change —
+- Items form one household catalogue with unique names, and the same item
+  can be on many lists. Quantity, purchase state (a simple boolean toggle),
+  and notes are per list; name, groups, and stores are the item's,
+  everywhere.
+- Item mutations are auditable: who added an item to a list, and every later change —
   including purchase toggles — is recorded with actor and timestamp, and can
   never be rewritten through the API.
 
 ## Out of scope
 
-- Units of measure, prices, or any per-item metadata beyond quantity and
-  group/store.
+- Units of measure, prices, or any per-item metadata beyond quantity, notes,
+  and group/store.
 - Offline sync, push notifications, or native apps (the mobile web UI only).
 - Self-registration, password reset emails, or third-party login.
 - Multiple independent shopping trips with separate item snapshots.
@@ -41,10 +44,12 @@ the `laravel` console, not by the app's HTTP surface.
 
 | Doc | Covers |
 | --- | --- |
-| [models.md](models.md) | Users, lists, items, groups, stores; sharing and filter semantics |
+| [models.md](models.md) | Users, lists, items, list entries, groups, stores; sharing and filter semantics |
 | [routes.md](routes.md) | HTTP surface: auth, list/item/group/store endpoints, web pages, error contract |
 | [search.md](search.md) | Free-text item search, typeahead, and in-list filtering |
 | [ui.md](ui.md) | Web UI screens and visual direction |
+| [recipes.md](recipes.md) | Named sets of items added to and taken off a list together |
+| [bulk_edit.md](bulk_edit.md) | Selecting several items on a list and editing their groups and stores at once |
 
 ## User management (operator CLI)
 

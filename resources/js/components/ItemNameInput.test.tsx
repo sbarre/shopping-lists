@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import ItemNameInput, { type Match } from './ItemNameInput';
 
-const CURRENT_LIST = 1;
+/** An item on the current list that's still to buy. */
+const TO_BUY_HERE = 5;
 
-function match(id: number, name: string, list = { id: 2, name: 'Weekly groceries' }): Match {
-    return { id, name, list };
+function match(id: number, name: string): Match {
+    return { id, name };
 }
 
 /** A fake `/api/items` whose responses the test releases one at a time. */
@@ -18,8 +19,10 @@ function stubSearch() {
     const fetch = vi.fn((url: string, init: RequestInit) => {
         return new Promise<Response>((resolve, reject) => {
             init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+            const params = new URL(url, 'http://localhost').searchParams;
+
             requests.push({
-                query: new URL(url, 'http://localhost').searchParams.get('q') ?? '',
+                query: params.get('q') ?? '',
                 respond: (matches) => resolve(new Response(JSON.stringify(matches), { status: 200 })),
             });
         });
@@ -44,7 +47,7 @@ function renderInput() {
                     onSubmit(value);
                 }}
             >
-                <ItemNameInput listId={CURRENT_LIST} value={value} onChange={setValue} onPick={onPick} />
+                <ItemNameInput already={[TO_BUY_HERE]} value={value} onChange={setValue} onPick={onPick} />
             </form>
         );
     }
@@ -87,20 +90,15 @@ describe('ItemNameInput', () => {
         expect(screen.queryByRole('listbox')).toBeNull();
     });
 
-    it('shows up to 8 matches, each labelled with its list', async () => {
+    it('shows up to 8 names', async () => {
         const { input } = renderInput();
         const many = Array.from({ length: 10 }, (_, index) => match(index + 10, `Milk ${index}`));
 
-        await typeAndRespond(input, 'milk', search, [
-            match(1, 'Oat milk', { id: CURRENT_LIST, name: 'This one' }),
-            ...many,
-        ]);
+        await typeAndRespond(input, 'milk', search, [match(1, 'Oat milk'), ...many]);
 
         const options = screen.getAllByRole('option');
         expect(options).toHaveLength(8);
-        expect(options[0].textContent).toContain('Oat milk');
-        expect(options[0].textContent).toContain('Already on this list');
-        expect(options[1].textContent).toContain('On Weekly groceries');
+        expect(options[0].textContent).toBe('Oat milk');
         expect(input.getAttribute('aria-expanded')).toBe('true');
     });
 
@@ -114,6 +112,29 @@ describe('ItemNameInput', () => {
         expect(onPick).toHaveBeenCalledWith(oatMilk);
         expect(onSubmit).not.toHaveBeenCalled();
         expect(screen.queryByRole('listbox')).toBeNull();
+    });
+
+    it('marks an item already to buy on this list, and picking it only closes the suggestions and clears the input', async () => {
+        const { input, onPick, onSubmit } = renderInput();
+
+        await typeAndRespond(input, 'milk', search, [match(1, 'Oat milk'), match(TO_BUY_HERE, 'Milk')]);
+
+        expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+            'Oat milk',
+            'MilkAlready on the list',
+        ]);
+
+        await userEvent.click(screen.getByRole('option', { name: /Already on the list/ }));
+        expect(screen.queryByRole('listbox')).toBeNull();
+        expect((input as HTMLInputElement).value).toBe('');
+
+        await typeAndRespond(input, 'milk', search, [match(1, 'Oat milk'), match(TO_BUY_HERE, 'Milk')]);
+        await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+        expect(screen.queryByRole('listbox')).toBeNull();
+        expect((input as HTMLInputElement).value).toBe('');
+
+        expect(onPick).not.toHaveBeenCalled();
+        expect(onSubmit).not.toHaveBeenCalled();
     });
 
     it('arrow keys highlight matches and Enter picks the highlighted one', async () => {

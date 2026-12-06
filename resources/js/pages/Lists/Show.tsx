@@ -1,29 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
+import { PencilSquareIcon, XMarkIcon } from '@heroicons/react/24/solid';
 
 import { api, errorMessage } from '../../api';
-import { filterItems, NO_FILTER } from '../../itemFilters';
-import { byName } from '../../sort';
+import { filterItems, STARTING_FILTER } from '../../itemFilters';
+import { toBuyFirst } from '../../sort';
 
 import ItemFilters from '../../components/ItemFilters';
-import StoreFilter from '../../components/StoreFilter';
+import TagFilter from '../../components/TagFilter';
 import AddItemForm, { type NewItem } from '../../components/AddItemForm';
-import { type Match } from '../../components/ItemNameInput';
+import ItemRow, { type Item } from '../../components/ItemRow';
 import ItemSheet from '../../components/ItemSheet';
+import BulkSheet from '../../components/BulkSheet';
 import SiteFooter from '../../components/SiteFooter';
 
 interface Tag {
     id: number;
     name: string;
-}
-
-interface Item {
-    id: number;
-    name: string;
-    quantity: string;
-    purchased: boolean;
-    groups: Tag[];
-    stores: Tag[];
 }
 
 interface List {
@@ -37,38 +30,112 @@ interface Props {
     groups: Tag[];
     stores: Tag[];
     storeFilter: number | null;
+    groupFilter: number | null;
 }
 
-export default function Show({ list, items: initialItems, groups, stores, storeFilter }: Props) {
+export default function Show({
+    list,
+    items: initialItems,
+    groups,
+    stores,
+    storeFilter: rememberedStore,
+    groupFilter: rememberedGroup,
+}: Props) {
     const [items, setItems] = useState(initialItems);
     const [editing, setEditing] = useState<Item | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [filter, setFilter] = useState(NO_FILTER);
-    const visible = filterItems(items, { ...filter, storeId: storeFilter });
-    const filtering = filter.status !== NO_FILTER.status || filter.text.trim() !== '';
-    const storeName = stores.find((store) => store.id === storeFilter)?.name;
+    const [filter, setFilter] = useState(STARTING_FILTER);
+    // A remembered store or group applies only on lists that offer it...
+    const store = stores.find((tag) => tag.id === rememberedStore);
+    const group = groups.find((tag) => tag.id === rememberedGroup);
+
+    const visible = [
+        ...filterItems(
+            items,
+            { ...filter, storeId: store?.id ?? null },
+            stores.map((tag) => tag.id),
+        ),
+    ].sort(toBuyFirst);
+    const filtering = filter.status !== STARTING_FILTER.status || filter.text.trim() !== '';
+    const [selecting, setSelecting] = useState(false);
+    const [selected, setSelected] = useState<Set<number>>(new Set());
+    const [bulkEditing, setBulkEditing] = useState(false);
+    const canSelect = items.length > 0 && (groups.length > 0 || stores.length > 0);
+    const chosen = visible.filter((item) => selected.has(item.id));
+
+    // An item a filter hides is deselected, so a bulk edit never touches what isn't shown...
+    if (chosen.length !== selected.size) {
+        setSelected(new Set(chosen.map((item) => item.id)));
+    }
+
+    useEffect(() => {
+        if (!selecting || bulkEditing) {
+            return;
+        }
+
+        const stopOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && stopSelecting();
+
+        window.addEventListener('keydown', stopOnEscape);
+
+        return () => window.removeEventListener('keydown', stopOnEscape);
+    }, [selecting, bulkEditing]);
+
+    function stopSelecting() {
+        setSelecting(false);
+        setSelected(new Set());
+    }
+
+    function select(item: Item, on: boolean) {
+        setSelected((current) => {
+            const next = new Set(current);
+
+            if (on) {
+                next.add(item.id);
+            } else {
+                next.delete(item.id);
+            }
+
+            return next;
+        });
+    }
+
+    function bulkSaved(saved: Item[], failed: number[]) {
+        setItems((current) => current.map((entry) => saved.find((item) => item.id === entry.id) ?? entry));
+        setBulkEditing(false);
+
+        if (failed.length === 0) {
+            setError(null);
+            stopSelecting();
+
+            return;
+        }
+
+        setSelected(new Set(failed));
+        setError(`${failed.length} ${failed.length === 1 ? 'item' : 'items'} couldn't be saved. Try again.`);
+    }
+    const parts = splitIntoParts(visible, store, group).filter((part) => part.items.length > 0);
 
     // A device preference kept in a cookie by the server; preserveState keeps unsaved local edits...
-    function rememberStore(storeId: number) {
+    function remember(noun: 'store' | 'group', id: number) {
         router.put(
-            '/store-filter',
-            { store: storeId },
+            `/${noun}-filter`,
+            { [noun]: id },
             {
                 preserveState: true,
                 preserveScroll: true,
-                onError: () => setError('That store no longer exists. Reload to see the current stores.'),
+                onError: () => setError(`That ${noun} no longer exists. Reload to see the current ones.`),
             },
         );
     }
 
-    function forgetStore() {
-        router.delete('/store-filter', { preserveState: true, preserveScroll: true });
+    function forget(noun: 'store' | 'group') {
+        router.delete(`/${noun}-filter`, { preserveState: true, preserveScroll: true });
     }
 
     async function toggle(item: Item, purchased: boolean) {
         setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, purchased } : entry)));
 
-        const response = await api(`/api/items/${item.id}`, 'PATCH', { purchased });
+        const response = await api(`/api/lists/${list.id}/items/${item.id}`, 'PATCH', { purchased });
 
         if (!response.ok) {
             setItems((current) =>
@@ -89,58 +156,54 @@ export default function Show({ list, items: initialItems, groups, stores, storeF
             return false;
         }
 
-        const created = (await response.json()) as Item;
+        // A new entry, or one already here that's now to buy again...
+        const added = (await response.json()) as Item;
 
-        setItems((current) => [...current, created].sort(byName));
+        setItems((current) => [...current.filter((entry) => entry.id !== added.id), added]);
 
         return true;
     }
 
-    function openMatch(match: Match) {
-        if (match.list.id !== list.id) {
-            router.visit(`/lists/${match.list.id}`);
-
-            return;
-        }
-
-        const item = items.find((entry) => entry.id === match.id);
-
-        // Added by someone else since this page loaded: reload to pick it up...
-        if (item) {
-            setEditing(item);
-        } else {
-            router.reload();
-        }
-    }
-
     return (
-        <div className="min-h-screen">
-            <header className="mx-auto flex max-w-lg items-center justify-between gap-3 px-4 pt-6">
+        <div className={`min-h-screen ${selecting ? 'pb-40' : 'pb-24'}`}>
+            <header className="mx-auto flex max-w-lg items-center gap-3 px-4 pt-6">
                 <div className="flex min-w-0 items-center gap-2">
                     <Link href="/" aria-label="Back to lists" className="link px-1 text-2xl leading-none no-underline">
                         ‹
                     </Link>
                     <h1 className="truncate text-2xl">{list.name}</h1>
                 </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                    <StoreFilter stores={stores} storeId={storeFilter} onSelect={rememberStore} onClear={forgetStore} />
-                    <Link
-                        href={`/lists/${list.id}/edit`}
-                        aria-label="Edit list"
-                        className="btn btn-secondary px-3 py-1.5"
-                    >
-                        Edit
-                    </Link>
-                </div>
             </header>
 
             <main className="mx-auto max-w-lg px-4 py-6">
-                <AddItemForm listId={list.id} onAdd={add} onPick={openMatch} />
+                <AddItemForm toBuyHere={items.filter((item) => !item.purchased).map((item) => item.id)} onAdd={add} />
 
                 {error && <p className="error mb-4">{error}</p>}
 
-                {items.length > 0 && <ItemFilters filter={filter} onChange={setFilter} />}
+                {items.length > 0 && (
+                    <ItemFilters filter={filter} onChange={setFilter}>
+                        {canSelect &&
+                            (selecting ? (
+                                <button
+                                    type="button"
+                                    onClick={stopSelecting}
+                                    className="flex shrink-0 cursor-pointer items-center gap-1.5 p-2 text-sm whitespace-nowrap text-bark hover:text-ink"
+                                >
+                                    Cancel
+                                    <XMarkIcon aria-hidden className="size-6" />
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelecting(true)}
+                                    className="flex shrink-0 cursor-pointer items-center gap-1.5 p-2 text-sm whitespace-nowrap text-bark hover:text-ink"
+                                >
+                                    Bulk edit
+                                    <PencilSquareIcon aria-hidden className="size-6" />
+                                </button>
+                            ))}
+                    </ItemFilters>
+                )}
 
                 {items.length === 0 ? (
                     <p className="text-sm text-bark">Nothing here yet. Add the first item above.</p>
@@ -149,12 +212,12 @@ export default function Show({ list, items: initialItems, groups, stores, storeF
                         <p className="text-sm text-bark">
                             {filtering
                                 ? 'No items match these filters.'
-                                : `Nothing on this list for ${storeName}. Clear the store filter above to see everything.`}
+                                : `Nothing left to buy${store ? ` at ${store.name}` : ''}.`}
                         </p>
                         {filtering && (
                             <button
                                 type="button"
-                                onClick={() => setFilter(NO_FILTER)}
+                                onClick={() => setFilter(STARTING_FILTER)}
                                 className="btn btn-secondary shrink-0 py-2"
                             >
                                 Clear filters
@@ -162,51 +225,99 @@ export default function Show({ list, items: initialItems, groups, stores, storeF
                         )}
                     </div>
                 ) : (
-                    <ul className="card divide-y-2 divide-ink">
-                        {visible.map((item) => (
-                            <li key={item.id} className="flex items-center gap-3 px-4 py-3">
-                                <input
-                                    type="checkbox"
-                                    checked={item.purchased}
-                                    onChange={(event) => toggle(item, event.target.checked)}
-                                    aria-label={`Mark ${item.name} as ${item.purchased ? 'not bought' : 'bought'}`}
-                                />
-
-                                <div className="min-w-0 flex-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => setEditing(item)}
-                                        className={`block w-full truncate text-left text-sm ${item.purchased ? 'text-bark line-through' : ''}`}
-                                    >
-                                        {item.name}
-                                        {item.quantity !== '1' && (
-                                            <span className="font-mono text-bark"> ×{item.quantity}</span>
-                                        )}
-                                    </button>
-                                    {(item.groups.length > 0 || item.stores.length > 0) && (
-                                        <p className="text-xs text-bark">
-                                            {[...item.groups, ...item.stores].map((tag) => tag.name).join(' · ')}
-                                        </p>
-                                    )}
-                                </div>
-                            </li>
+                    <div className="space-y-6">
+                        {parts.map((part) => (
+                            <section key={part.title ?? 'all'}>
+                                {part.title && <h2 className="mb-2 text-lg">{part.title}</h2>}
+                                <ul aria-label={part.title ?? undefined} className="card divide-y-2 divide-ink">
+                                    {part.items.map((item) => (
+                                        <ItemRow
+                                            key={item.id}
+                                            item={item}
+                                            offered={{ groups, stores }}
+                                            onToggle={toggle}
+                                            onEdit={setEditing}
+                                            selection={
+                                                selecting
+                                                    ? {
+                                                          selected: selected.has(item.id),
+                                                          onSelect: (on) => select(item, on),
+                                                      }
+                                                    : undefined
+                                            }
+                                        />
+                                    ))}
+                                </ul>
+                            </section>
                         ))}
-                    </ul>
+                    </div>
                 )}
             </main>
 
             <SiteFooter />
 
+            <nav
+                aria-label="List tools"
+                className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-ink bg-paper px-4 py-3"
+            >
+                <div className="mx-auto flex max-w-lg flex-wrap items-center justify-center gap-2">
+                    <TagFilter
+                        noun="store"
+                        options={stores}
+                        chosenId={store?.id ?? null}
+                        onSelect={(id) => remember('store', id)}
+                        onClear={() => forget('store')}
+                    />
+                    <TagFilter
+                        noun="group"
+                        options={groups}
+                        chosenId={group?.id ?? null}
+                        onSelect={(id) => remember('group', id)}
+                        onClear={() => forget('group')}
+                    />
+                    <Link
+                        href={`/lists/${list.id}/edit`}
+                        aria-label="Edit list"
+                        className="btn btn-secondary px-3 py-1.5"
+                    >
+                        Edit
+                    </Link>
+                </div>
+            </nav>
+
+            {selecting && (
+                <div className="pointer-events-none fixed inset-x-0 bottom-20 z-10 flex justify-center">
+                    <button
+                        type="button"
+                        onClick={() => setBulkEditing(true)}
+                        disabled={chosen.length === 0}
+                        className="btn btn-primary pointer-events-auto px-6"
+                    >
+                        Edit {chosen.length} {chosen.length === 1 ? 'item' : 'items'}
+                    </button>
+                </div>
+            )}
+
+            {bulkEditing && (
+                <BulkSheet
+                    items={chosen}
+                    listId={list.id}
+                    groups={groups}
+                    stores={stores}
+                    onClose={() => setBulkEditing(false)}
+                    onSaved={bulkSaved}
+                />
+            )}
+
             {editing && (
                 <ItemSheet
                     item={editing}
+                    listId={list.id}
                     groups={groups}
                     stores={stores}
                     onClose={() => setEditing(null)}
                     onSaved={(saved) => {
-                        setItems((current) =>
-                            current.map((entry) => (entry.id === saved.id ? saved : entry)).sort(byName),
-                        );
+                        setItems((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
                         setEditing(null);
                     }}
                     onDeleted={(id) => {
@@ -217,4 +328,33 @@ export default function Show({ list, items: initialItems, groups, stores, storeF
             )}
         </div>
     );
+}
+
+/**
+ * With a store and/or group chosen, the items it names come first and the
+ * rest under "Other"; with both, the group splits the store's items.
+ */
+function splitIntoParts(items: Item[], store?: Tag, group?: Tag): { title: string | null; items: Item[] }[] {
+    const atStore = (item: Item) => item.stores.some((tag) => tag.id === store?.id);
+    const inGroup = (item: Item) => item.groups.some((tag) => tag.id === group?.id);
+
+    if (store && group) {
+        return [
+            { title: `${group.name} - ${store.name}`, items: items.filter((item) => atStore(item) && inGroup(item)) },
+            { title: `Other - ${store.name}`, items: items.filter((item) => atStore(item) && !inGroup(item)) },
+            { title: 'Other', items: items.filter((item) => !atStore(item)) },
+        ];
+    }
+
+    const chosen = store ?? group;
+    const has = store ? atStore : inGroup;
+
+    if (!chosen) {
+        return [{ title: null, items }];
+    }
+
+    return [
+        { title: chosen.name, items: items.filter(has) },
+        { title: 'Other', items: items.filter((item) => !has(item)) },
+    ];
 }

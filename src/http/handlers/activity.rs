@@ -45,13 +45,11 @@ pub async fn page(Authenticated(user): Authenticated<User>) -> laravel::Result<P
 
 /// The newest events (older than `before`, if given) from lists the user can see.
 async fn feed(user: &User, before: Option<i64>) -> laravel::Result<Vec<ActivityEntry>> {
-    let mut list_names = HashMap::new();
-
-    for list in List::query().get().await? {
-        if list.is_visible_to(user).await? {
-            list_names.insert(list.id, list.name);
-        }
-    }
+    let list_names: HashMap<i64, String> = List::visible(user)
+        .await?
+        .into_iter()
+        .map(|list| (list.id, list.name))
+        .collect();
 
     let list_ids: Vec<i64> = list_names.keys().copied().collect();
     let mut query = ItemEvent::query()
@@ -88,29 +86,15 @@ async fn feed(user: &User, before: Option<i64>) -> laravel::Result<Vec<ActivityE
         .collect())
 }
 
-/// Current item names, falling back to the name recorded when an item was deleted.
+/// The events' item names: items stay in the catalogue, so every one is still there.
 async fn item_names(events: &[ItemEvent]) -> laravel::Result<HashMap<i64, String>> {
     let ids: Vec<i64> = events.iter().map(|event| event.item_id).collect();
 
-    let mut names: HashMap<i64, String> = Item::query()
+    Ok(Item::query()
         .filter(Item::id.is_in(&ids))
         .get()
         .await?
         .into_iter()
         .map(|item| (item.id, item.name))
-        .collect();
-
-    let deleted: Vec<i64> = ids.into_iter().filter(|id| !names.contains_key(id)).collect();
-
-    for event in ItemEvent::query()
-        .filter(ItemEvent::item_id.is_in(&deleted) & ItemEvent::action.eq("deleted"))
-        .get()
-        .await?
-    {
-        if let Some(name) = event.changes["name"].as_str() {
-            names.insert(event.item_id, name.to_string());
-        }
-    }
-
-    Ok(names)
+        .collect())
 }

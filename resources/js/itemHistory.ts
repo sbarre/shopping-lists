@@ -4,6 +4,8 @@ export interface ItemEvent {
     changes: Record<string, unknown>;
     at: string;
     actor: { id: number; name: string } | null;
+    /** The list the change was made through. */
+    list?: { id: number; name: string };
 }
 
 interface Change<T> {
@@ -16,14 +18,24 @@ interface Changes {
     purchased?: Change<boolean>;
     name?: Change<string>;
     quantity?: Change<string>;
+    notes?: Change<string | null>;
     groups?: Change<string[]>;
     stores?: Change<string[]>;
 }
 
 const and = new Intl.ListFormat('en', { type: 'conjunction' });
 
-/** One audit event as a sentence, such as "Sam marked this bought". */
-export function describeEvent(event: ItemEvent): string {
+/**
+ * One audit event as a sentence, such as "Sam marked this bought". Seen from
+ * list `here`, a change made on another list says where: "… on Costco".
+ */
+export function describeEvent(event: ItemEvent, here?: number): string {
+    const where = here !== undefined && event.list && event.list.id !== here ? ` on ${event.list.name}` : '';
+
+    return describeChange(event) + where;
+}
+
+function describeChange(event: ItemEvent): string {
     const who = event.actor?.name ?? 'A former user';
 
     if (event.action === 'created') {
@@ -31,7 +43,7 @@ export function describeEvent(event: ItemEvent): string {
     }
 
     if (event.action === 'deleted') {
-        return `${who} deleted this`;
+        return `${who} removed this`;
     }
 
     const changes = event.changes as Changes;
@@ -47,6 +59,10 @@ export function describeEvent(event: ItemEvent): string {
 
     if (changes.quantity) {
         phrases.push(`changed the quantity from ${changes.quantity.from} to ${changes.quantity.to}`);
+    }
+
+    if (changes.notes) {
+        phrases.push(changes.notes.to === null ? 'cleared the notes' : 'changed the notes');
     }
 
     for (const field of ['groups', 'stores'] as const) {

@@ -1,9 +1,12 @@
 pub mod activity;
 pub mod auth;
+pub mod group_filter;
 pub mod groups;
 pub mod home;
 pub mod items;
 pub mod lists;
+pub mod recipe_to_buy;
+pub mod recipes;
 pub mod settings;
 pub mod store_filter;
 pub mod stores;

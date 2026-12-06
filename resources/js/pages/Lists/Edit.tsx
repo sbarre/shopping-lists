@@ -3,8 +3,9 @@ import { Link, router } from '@inertiajs/react';
 
 import { api, errorMessage } from '../../api';
 import SiteFooter from '../../components/SiteFooter';
+import TagChoices from '../../components/TagChoices';
 
-interface UserOption {
+interface Option {
     id: number;
     name: string;
 }
@@ -12,13 +13,27 @@ interface UserOption {
 interface Props {
     list: { id: number; name: string; shared: boolean };
     visibleTo: number[];
-    users: UserOption[];
+    groupIds: number[];
+    storeIds: number[];
+    users: Option[];
+    groups: Option[];
+    stores: Option[];
 }
 
-export default function Edit({ list, visibleTo: initialVisibleTo, users }: Props) {
+export default function Edit({
+    list,
+    visibleTo: initialVisibleTo,
+    users,
+    groups,
+    stores,
+    groupIds: initialGroupIds,
+    storeIds: initialStoreIds,
+}: Props) {
     const [name, setName] = useState(list.name);
     const [shared, setShared] = useState(list.shared);
     const [visibleTo, setVisibleTo] = useState(initialVisibleTo);
+    const [groupIds, setGroupIds] = useState(initialGroupIds);
+    const [storeIds, setStoreIds] = useState(initialStoreIds);
     const [error, setError] = useState<string | null>(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -26,7 +41,7 @@ export default function Edit({ list, visibleTo: initialVisibleTo, users }: Props
         event.preventDefault();
         setError(null);
 
-        const body: Record<string, unknown> = { name, shared };
+        const body: Record<string, unknown> = { name, shared, groups: groupIds, stores: storeIds };
 
         if (!shared) {
             body.visible_to = visibleTo;
@@ -44,7 +59,7 @@ export default function Edit({ list, visibleTo: initialVisibleTo, users }: Props
     }
 
     async function remove() {
-        if (!window.confirm('Delete this list? Its items will be removed.')) {
+        if (!window.confirm('Delete this list? Its items stay available to add to other lists.')) {
             return;
         }
 
@@ -119,6 +134,9 @@ export default function Edit({ list, visibleTo: initialVisibleTo, users }: Props
                             <p className="mt-2 text-xs text-bark">You will always see your own lists.</p>
                         </fieldset>
                     )}
+
+                    <TagChoices legend="Groups" options={groups} chosen={groupIds} onChange={setGroupIds} />
+                    <TagChoices legend="Stores" options={stores} chosen={storeIds} onChange={setStoreIds} />
 
                     {error && <p className="error">{error}</p>}
 

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from '@inertiajs/react';
 
 import { api, errorMessage } from '../api';
-import ItemHistory from './ItemHistory';
+import ItemHistory, { LastUpdatedBy } from './ItemHistory';
 
 interface Tag {
     id: number;
@@ -13,12 +14,15 @@ interface Item {
     name: string;
     quantity: string;
     purchased: boolean;
+    notes?: string | null;
     groups: Tag[];
     stores: Tag[];
 }
 
 interface Props {
     item: Item;
+    listId: number;
+    /** What this list offers; the item's other tags are kept, just not shown. */
     groups: Tag[];
     stores: Tag[];
     onClose: () => void;
@@ -30,21 +34,31 @@ function toggle(list: number[], id: number, checked: boolean): number[] {
     return checked ? [...list, id] : list.filter((entry) => entry !== id);
 }
 
-export default function ItemSheet({ item, groups, stores, onClose, onSaved, onDeleted }: Props) {
+export default function ItemSheet({ item, listId, groups, stores, onClose, onSaved, onDeleted }: Props) {
     const [name, setName] = useState(item.name);
     const [quantity, setQuantity] = useState(item.quantity);
+    const [notes, setNotes] = useState(item.notes ?? '');
     const [groupIds, setGroupIds] = useState(item.groups.map((group) => group.id));
     const [storeIds, setStoreIds] = useState(item.stores.map((store) => store.id));
     const [error, setError] = useState<string | null>(null);
     const [showingHistory, setShowingHistory] = useState(false);
 
+    useEffect(() => {
+        const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+
+        window.addEventListener('keydown', closeOnEscape);
+
+        return () => window.removeEventListener('keydown', closeOnEscape);
+    }, [onClose]);
+
     async function save(event: React.FormEvent) {
         event.preventDefault();
         setError(null);
 
-        const response = await api(`/api/items/${item.id}`, 'PATCH', {
+        const response = await api(`/api/lists/${listId}/items/${item.id}`, 'PATCH', {
             name,
             quantity,
+            notes,
             groups: groupIds,
             stores: storeIds,
         });
@@ -59,14 +73,14 @@ export default function ItemSheet({ item, groups, stores, onClose, onSaved, onDe
     }
 
     async function remove() {
-        if (!window.confirm(`Delete "${item.name}"?`)) {
+        if (!window.confirm(`Take "${item.name}" off this list? It stays available to add again.`)) {
             return;
         }
 
-        const response = await api(`/api/items/${item.id}`, 'DELETE', {});
+        const response = await api(`/api/lists/${listId}/items/${item.id}`, 'DELETE', {});
 
         if (!response.ok) {
-            setError(await errorMessage(response, 'Could not delete the item.'));
+            setError(await errorMessage(response, 'Could not remove the item.'));
 
             return;
         }
@@ -83,7 +97,7 @@ export default function ItemSheet({ item, groups, stores, onClose, onSaved, onDe
                 {showingHistory ? (
                     <div className="space-y-4">
                         <h2 className="truncate text-xl">History of {item.name}</h2>
-                        <ItemHistory itemId={item.id} />
+                        <ItemHistory itemId={item.id} listId={listId} />
                         <button
                             type="button"
                             onClick={() => setShowingHistory(false)}
@@ -94,35 +108,53 @@ export default function ItemSheet({ item, groups, stores, onClose, onSaved, onDe
                     </div>
                 ) : (
                     <>
-                        <h2 className="mb-4 text-xl">Edit item</h2>
+                        <div className="mb-4 flex flex-wrap items-baseline gap-x-3">
+                            <h2 className="text-xl">Edit item</h2>
+                            <LastUpdatedBy itemId={item.id} />
+                        </div>
 
                         <form onSubmit={save} className="space-y-4">
-                            <div>
-                                <label htmlFor="item-name" className="label">
-                                    Name
-                                </label>
+                            <div className="flex gap-2">
                                 <input
-                                    id="item-name"
                                     value={name}
                                     onChange={(event) => setName(event.target.value)}
+                                    aria-label="Name"
                                     autoComplete="off"
-                                    className="field"
+                                    className="field min-w-0 flex-1"
+                                />
+                                <input
+                                    value={quantity}
+                                    onChange={(event) => setQuantity(event.target.value)}
+                                    placeholder="Qty"
+                                    aria-label="Quantity"
+                                    inputMode="decimal"
+                                    autoComplete="off"
+                                    className="field w-16"
                                 />
                             </div>
 
                             <div>
-                                <label htmlFor="item-quantity" className="label">
-                                    Quantity
+                                <label htmlFor="item-notes" className="label">
+                                    Notes
                                 </label>
-                                <input
-                                    id="item-quantity"
-                                    value={quantity}
-                                    onChange={(event) => setQuantity(event.target.value)}
-                                    inputMode="decimal"
-                                    autoComplete="off"
-                                    className="field w-24"
+                                <textarea
+                                    id="item-notes"
+                                    value={notes}
+                                    onChange={(event) => setNotes(event.target.value)}
+                                    rows={2}
+                                    className="field resize-none"
                                 />
                             </div>
+
+                            {groups.length === 0 && stores.length === 0 && (
+                                <p className="text-sm text-bark">
+                                    This list offers no groups or stores.{' '}
+                                    <Link href={`/lists/${listId}/edit`} className="link">
+                                        Edit list
+                                    </Link>{' '}
+                                    to choose some.
+                                </p>
+                            )}
 
                             {groups.length > 0 && (
                                 <fieldset>
@@ -168,6 +200,11 @@ export default function ItemSheet({ item, groups, stores, onClose, onSaved, onDe
                                 </fieldset>
                             )}
 
+                            <p className="text-xs text-bark">
+                                Name, groups and stores change it on every list; quantity and notes are just for this
+                                list.
+                            </p>
+
                             {error && <p className="error">{error}</p>}
 
                             <div className="flex gap-3 pt-2">
@@ -175,7 +212,7 @@ export default function ItemSheet({ item, groups, stores, onClose, onSaved, onDe
                                     Save
                                 </button>
                                 <button type="button" onClick={remove} className="btn btn-danger">
-                                    Delete
+                                    Remove
                                 </button>
                                 <button
                                     type="button"

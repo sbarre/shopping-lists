@@ -1,13 +1,16 @@
+use std::collections::HashMap;
+
 use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::http::{Created, NoContent};
-use laravel::model::{create, update};
+use laravel::model::{Joined, create, joined, update};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
-use laravel::validation::{Field, RuleError, Sometimes, ValidationRule};
+use laravel::validation::{Field, RuleError, Sometimes, ValidationRule, invalid};
 use serde_json::json;
 
-use crate::models::{Group, Item, ItemEvent, List, Person, Store, User};
+use crate::http::handlers::activity::Named;
+use crate::models::{Entry, Group, Item, ItemEvent, List, ListEntry, Person, Store, User};
 
 /// Quantity must be strictly greater than zero.
 pub struct PositiveQuantity;
@@ -30,29 +33,22 @@ impl ValidationRule for PositiveQuantity {
     }
 }
 
-fn default_quantity() -> Decimal {
-    "1".parse().expect("valid default quantity")
-}
-
-#[laravel::input(fills = Item)]
+#[laravel::input]
 #[validate(authenticated)]
 pub struct NewItem {
     #[validate(required, max_length(255))]
     pub name: String,
-    #[serde(default = "default_quantity")]
     #[validate(PositiveQuantity)]
-    pub quantity: Decimal,
-    #[fill(skip)]
+    pub quantity: Option<Decimal>,
     #[serde(default)]
     #[validate(each(exists(Group::id)))]
     pub groups: Vec<i64>,
-    #[fill(skip)]
     #[serde(default)]
     #[validate(each(exists(Store::id)))]
     pub stores: Vec<i64>,
 }
 
-#[laravel::input(fills = Item)]
+#[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateItem {
     #[validate(required, max_length(255))]
@@ -60,10 +56,10 @@ pub struct UpdateItem {
     #[validate(PositiveQuantity)]
     pub quantity: Sometimes<Decimal>,
     pub purchased: Sometimes<bool>,
-    #[fill(skip)]
+    #[validate(max_length(1000))]
+    pub notes: Sometimes<Option<String>>,
     #[validate(each(exists(Group::id)))]
     pub groups: Sometimes<Vec<i64>>,
-    #[fill(skip)]
     #[validate(each(exists(Store::id)))]
     pub stores: Sometimes<Vec<i64>>,
 }
@@ -77,107 +73,114 @@ pub struct ItemFilters {
     pub purchased: Option<bool>,
 }
 
-/// The item's audited field values. Group and store names are sorted so the
-/// audit compares sets, not pivot join order.
-async fn field_values(item: &Item) -> laravel::Result<serde_json::Value> {
-    let groups = item.groups().query().order_by(Group::name).pluck(Group::name).await?;
-    let stores = item.stores().query().order_by(Store::name).pluck(Store::name).await?;
-
-    Ok(json!({
-        "name": item.name,
-        "quantity": item.quantity.to_string(),
-        "purchased": item.purchased,
-        "groups": groups,
-        "stores": stores,
-    }))
-}
-
-async fn visible_item(item: &Item, user: &User) -> laravel::Result<()> {
-    let list = List::find_or_fail(item.list_id).await?;
-
-    if !list.is_visible_to(user).await? {
-        laravel::abort!(404);
-    }
-
-    Ok(())
-}
-
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     list: List,
     Query(filters): Query<ItemFilters>,
-) -> laravel::Result<Json<Vec<Item>>> {
-    if !list.is_visible_to(&user).await? {
-        laravel::abort!(404);
-    }
+) -> laravel::Result<Json<Vec<Entry>>> {
+    ensure_visible(&list, &user).await?;
 
-    let mut query = Item::query()
-        .filter(Item::list_id.eq(list.id))
-        .order_by(db::raw!("lower(name)"))
-        .with((Item::groups, Item::stores));
+    let offered_groups = list.groups().query().pluck(Group::id).await?;
+    let offered_stores = list.stores().query().pluck(Store::id).await?;
 
-    if let Some(purchased) = filters.purchased {
-        query = query.filter(Item::purchased.eq(purchased));
-    }
+    let entries = on_list(&list)
+        .await?
+        .into_iter()
+        .filter(|entry| filters.purchased.is_none_or(|purchased| entry.purchased == purchased))
+        .filter(|entry| {
+            passes(
+                &entry.stores.iter().map(|store| store.id).collect::<Vec<_>>(),
+                &offered_stores,
+                filters.store,
+            )
+        })
+        .filter(|entry| {
+            passes(
+                &entry.groups.iter().map(|group| group.id).collect::<Vec<_>>(),
+                &offered_groups,
+                filters.group,
+            )
+        })
+        .collect();
 
-    if let Some(store) = filters.store {
-        let matching = Item::query()
-            .has_where(Item::stores, Store::id.eq(store))
-            .pluck(Item::id)
-            .await?;
-        let unassociated = Item::query().doesnt_have(Item::stores).pluck(Item::id).await?;
-
-        query = query.filter(Item::id.is_in(matching.into_iter().chain(unassociated)));
-    }
-
-    if let Some(group) = filters.group {
-        let matching = Item::query()
-            .has_where(Item::groups, Group::id.eq(group))
-            .pluck(Item::id)
-            .await?;
-        let unassociated = Item::query().doesnt_have(Item::groups).pluck(Item::id).await?;
-
-        query = query.filter(Item::id.is_in(matching.into_iter().chain(unassociated)));
-    }
-
-    Ok(Json(query.get().await?))
+    Ok(Json(entries))
 }
 
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     list: List,
     Valid(input): Valid<NewItem>,
-) -> laravel::Result<Created<Item>> {
-    if !list.is_visible_to(&user).await? {
-        laravel::abort!(404);
+) -> laravel::Result<Response> {
+    ensure_visible(&list, &user).await?;
+
+    let name = input.name.trim();
+
+    if name.is_empty() {
+        invalid!(name => "The name field is required.");
     }
 
-    let mut item = create!(Item {
-        list_id: list.id,
-        ..&input
-    })
-    .await?;
+    let item = match named(name).await? {
+        Some(item) => item,
+        None => {
+            let item = create!(Item { name }).await?;
 
-    item.groups().sync(&input.groups).await?;
-    item.stores().sync(&input.stores).await?;
+            item.groups().sync(&input.groups).await?;
+            item.stores().sync(&input.stores).await?;
 
-    item.load((Item::groups, Item::stores)).await?;
+            item
+        }
+    };
 
-    ItemEvent::record(item.id, item.list_id, user.id, "created", field_values(&item).await?).await?;
+    if list.items().joined().find(item.id).await?.is_some() {
+        let before = entry(&list, item.id).await?;
+        let mut values = ListEntry::values().purchased(false);
 
-    Ok(Created(item))
+        if let Some(quantity) = input.quantity {
+            values = values.quantity(quantity);
+        }
+
+        list.items().update_join_row(&item, values).await?;
+
+        let after = entry(&list, item.id).await?;
+        record_changes(&list, &user, &before, &after).await?;
+
+        return Ok(Json(Entry::new(list.id, &after)).into_response());
+    }
+
+    let quantity = input
+        .quantity
+        .unwrap_or_else(|| "1".parse().expect("valid default quantity"));
+    list.items().attach((&item, joined!(ListEntry { quantity }))).await?;
+
+    let added = entry(&list, item.id).await?;
+    ItemEvent::record(item.id, list.id, user.id, "created", audited(&added)).await?;
+
+    Ok(Created(Entry::new(list.id, &added)).into_response())
 }
 
 pub async fn update(
     Authenticated(user): Authenticated<User>,
+    list: List,
     mut item: Item,
     Valid(input): Valid<UpdateItem>,
-) -> laravel::Result<Json<Item>> {
-    visible_item(&item, &user).await?;
+) -> laravel::Result<Json<Entry>> {
+    ensure_visible(&list, &user).await?;
 
-    let before = field_values(&item).await?;
+    let before = entry(&list, item.id).await?;
 
-    update!(item { ..&input }).await?;
+    if let Some(name) = input.name.present() {
+        let name = name.trim();
+
+        if name.is_empty() {
+            invalid!(name => "The name field is required.");
+        }
+
+        if named(name).await?.is_some_and(|other| other.id != item.id) {
+            invalid!(name => "Another item already has this name.");
+        }
+
+        update!(item { name }).await?;
+    }
 
     if let Some(groups) = input.groups.present() {
         item.groups().sync(groups).await?;
@@ -187,44 +190,38 @@ pub async fn update(
         item.stores().sync(stores).await?;
     }
 
-    item.load((Item::groups, Item::stores)).await?;
+    if input.quantity.present().is_some() || input.purchased.present().is_some() || !input.notes.is_missing() {
+        let mut values = ListEntry::values();
 
-    let after = field_values(&item).await?;
-
-    let mut changes = serde_json::Map::new();
-
-    for (field, from) in before.as_object().expect("audited values are an object") {
-        let to = &after[field];
-
-        if to != from {
-            changes.insert(field.clone(), json!({ "from": from, "to": to }));
+        if let Some(quantity) = input.quantity.present() {
+            values = values.quantity(quantity.clone());
         }
+
+        if let Some(purchased) = input.purchased.present() {
+            values = values.purchased(*purchased);
+        }
+
+        if !input.notes.is_missing() {
+            values = values.notes(input.notes.present().cloned().flatten());
+        }
+
+        list.items().update_join_row(&item, values).await?;
     }
 
-    // A no-op update records nothing.
-    if !changes.is_empty() {
-        ItemEvent::record(
-            item.id,
-            item.list_id,
-            user.id,
-            "updated",
-            serde_json::Value::Object(changes),
-        )
-        .await?;
-    }
+    let after = entry(&list, item.id).await?;
+    record_changes(&list, &user, &before, &after).await?;
 
-    Ok(Json(item))
+    Ok(Json(Entry::new(list.id, &after)))
 }
 
-pub async fn destroy(Authenticated(user): Authenticated<User>, item: Item) -> laravel::Result<NoContent> {
-    visible_item(&item, &user).await?;
+pub async fn destroy(Authenticated(user): Authenticated<User>, list: List, item: Item) -> laravel::Result<NoContent> {
+    ensure_visible(&list, &user).await?;
 
-    let values = field_values(&item).await?;
-    let (item_id, list_id) = (item.id, item.list_id);
+    let removed = entry(&list, item.id).await?;
 
-    item.delete().await?;
+    list.items().detach(&item).await?;
 
-    ItemEvent::record(item_id, list_id, user.id, "deleted", values).await?;
+    ItemEvent::record(item.id, list.id, user.id, "deleted", audited(&removed)).await?;
 
     Ok(NoContent)
 }
@@ -241,90 +238,67 @@ pub struct SearchItems {
 pub async fn search(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<SearchItems>,
-) -> laravel::Result<Json<Vec<serde_json::Value>>> {
-    let mut visible_lists = Vec::new();
-    let mut list_names = std::collections::HashMap::new();
+) -> laravel::Result<Json<Vec<Item>>> {
+    let visible_lists: Vec<i64> = List::visible(&user).await?.iter().map(|list| list.id).collect();
 
-    for list in List::query().get().await? {
-        if list.is_visible_to(&user).await? {
-            list_names.insert(list.id, list.name.clone());
-            visible_lists.push(list.id);
-        }
-    }
-
-    if visible_lists.is_empty() {
-        return Ok(Json(Vec::new()));
-    }
-
-    let mut query = Item::query()
-        .filter(Item::list_id.is_in(&visible_lists))
-        .with((Item::groups, Item::stores));
+    let mut query = Item::query().with((Item::groups, Item::stores, Item::lists));
 
     if let Some(text) = filters.q.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
         query = query.filter(Item::name.contains(text));
     }
 
-    if let Some(store) = filters.store {
-        let matching = Item::query()
-            .has_where(Item::stores, Store::id.eq(store))
-            .pluck(Item::id)
-            .await?;
-        let unassociated = Item::query().doesnt_have(Item::stores).pluck(Item::id).await?;
+    let mut items: Vec<Item> = query
+        .get()
+        .await?
+        .into_iter()
+        .filter(|item| item.lists.is_empty() || item.lists.iter().any(|list| visible_lists.contains(&list.id)))
+        .filter(|item| {
+            passes(
+                &item.stores.iter().map(|store| store.id).collect::<Vec<_>>(),
+                &[],
+                filters.store,
+            )
+        })
+        .filter(|item| {
+            passes(
+                &item.groups.iter().map(|group| group.id).collect::<Vec<_>>(),
+                &[],
+                filters.group,
+            )
+        })
+        .collect();
 
-        query = query.filter(Item::id.is_in(matching.into_iter().chain(unassociated)));
-    }
+    items.sort_by_key(|item| item.name.to_lowercase());
 
-    if let Some(group) = filters.group {
-        let matching = Item::query()
-            .has_where(Item::groups, Group::id.eq(group))
-            .pluck(Item::id)
-            .await?;
-        let unassociated = Item::query().doesnt_have(Item::groups).pluck(Item::id).await?;
-
-        query = query.filter(Item::id.is_in(matching.into_iter().chain(unassociated)));
-    }
-
-    let mut items = query.get().await?;
-
-    items.sort_by(|a, b| {
-        a.name
-            .to_lowercase()
-            .cmp(&b.name.to_lowercase())
-            .then_with(|| list_names.get(&a.list_id).cmp(&list_names.get(&b.list_id)))
-    });
-
-    let mut results = Vec::with_capacity(items.len());
-
-    for item in items {
-        let mut value = serde_json::to_value(&item)?;
-
-        value["list"] = json!({
-            "id": item.list_id,
-            "name": list_names.get(&item.list_id).expect("item's list is visible"),
-        });
-
-        results.push(value);
-    }
-
-    Ok(Json(results))
+    Ok(Json(items))
 }
 
-/// An audit event with its actor, who is `None` once their account is deleted.
+/// An audit event with its actor (`None` once their account is deleted) and list.
 #[derive(serde::Serialize)]
 pub struct EventWithActor {
     #[serde(flatten)]
     pub event: ItemEvent,
     pub actor: Option<Person>,
+    pub list: Named,
 }
 
 pub async fn events(
     Authenticated(user): Authenticated<User>,
     item: Item,
 ) -> laravel::Result<Json<Vec<EventWithActor>>> {
-    visible_item(&item, &user).await?;
+    if !item.is_visible_to(&user).await? {
+        laravel::abort!(404);
+    }
+
+    let list_names: HashMap<i64, String> = List::visible(&user)
+        .await?
+        .into_iter()
+        .map(|list| (list.id, list.name))
+        .collect();
+    let list_ids: Vec<i64> = list_names.keys().copied().collect();
 
     let events = ItemEvent::query()
-        .filter(ItemEvent::item_id.eq(item.id))
+        .filter(ItemEvent::item_id.eq(item.id) & ItemEvent::list_id.is_in(&list_ids))
         .order_by(ItemEvent::id.desc())
         .get()
         .await?;
@@ -334,10 +308,152 @@ pub async fn events(
     Ok(Json(
         events
             .into_iter()
-            .map(|event| EventWithActor {
-                actor: actors.get(&event.actor_id).cloned(),
-                event,
+            .filter_map(|event| {
+                let list_id = event.list_id?;
+
+                Some(EventWithActor {
+                    actor: actors.get(&event.actor_id).cloned(),
+                    list: Named {
+                        id: list_id,
+                        name: list_names.get(&list_id)?.clone(),
+                    },
+                    event,
+                })
             })
             .collect(),
     ))
+}
+
+/// The list's entries, alphabetically ignoring case.
+pub async fn on_list(list: &List) -> laravel::Result<Vec<Entry>> {
+    let mut entries: Vec<Entry> = list
+        .items()
+        .joined()
+        .query(|items| items.with((Item::groups, Item::stores)))
+        .get()
+        .await?
+        .iter()
+        .map(|item| Entry::new(list.id, item))
+        .collect();
+
+    entries.sort_by_key(|entry| entry.name.to_lowercase());
+
+    Ok(entries)
+}
+
+/// Puts the item on the list, quantity 1, bought or to buy, and records it.
+pub(crate) async fn put_on(list: &List, user: &User, item: &Item, purchased: bool) -> laravel::Result<()> {
+    let quantity: Decimal = "1".parse().expect("valid default quantity");
+    list.items()
+        .attach((item, joined!(ListEntry { quantity, purchased })))
+        .await?;
+
+    let added = entry(list, item.id).await?;
+
+    ItemEvent::record(item.id, list.id, user.id, "created", audited(&added)).await
+}
+
+/// Marks the item on the list bought or to buy, recording any change.
+pub(crate) async fn set_purchased(list: &List, user: &User, item: &Item, purchased: bool) -> laravel::Result<()> {
+    let before = entry(list, item.id).await?;
+    list.items()
+        .update_join_row(item, ListEntry::values().purchased(purchased))
+        .await?;
+    let after = entry(list, item.id).await?;
+
+    record_changes(list, user, &before, &after).await
+}
+
+async fn ensure_visible(list: &List, user: &User) -> laravel::Result<()> {
+    if !list.is_visible_to(user).await? {
+        laravel::abort!(404);
+    }
+
+    Ok(())
+}
+
+/// The catalogue item with this name, ignoring case.
+pub(crate) async fn named(name: &str) -> laravel::Result<Option<Item>> {
+    Item::query()
+        .filter(db::raw!("lower(name) = lower({name})"))
+        .first()
+        .await
+}
+
+async fn entry(list: &List, item_id: i64) -> laravel::Result<Joined<Item, ListEntry>> {
+    let found = list
+        .items()
+        .joined()
+        .query(|items| items.with((Item::groups, Item::stores)))
+        .find(item_id)
+        .await?;
+
+    match found {
+        Some(entry) => Ok(entry),
+        None => laravel::abort!(404),
+    }
+}
+
+/// Whether tags pass a group or store filter: `wanted` is among them, or none
+/// of them count. With `offered`, only those tags count, as on a list.
+fn passes(tags: &[i64], offered: &[i64], wanted: Option<i64>) -> bool {
+    let Some(wanted) = wanted else {
+        return true;
+    };
+
+    let counted: Vec<i64> = tags
+        .iter()
+        .copied()
+        .filter(|tag| offered.is_empty() || offered.contains(tag))
+        .collect();
+
+    counted.is_empty() || counted.contains(&wanted)
+}
+
+/// The entry's audited values. Group and store names are sorted so the audit
+/// compares sets, not pivot join order.
+fn audited(entry: &Joined<Item, ListEntry>) -> serde_json::Value {
+    let mut groups: Vec<&str> = entry.groups.iter().map(|group| group.name.as_str()).collect();
+    let mut stores: Vec<&str> = entry.stores.iter().map(|store| store.name.as_str()).collect();
+    groups.sort_unstable();
+    stores.sort_unstable();
+
+    json!({
+        "name": entry.name,
+        "quantity": entry.join.quantity.to_string(),
+        "purchased": entry.join.purchased,
+        "notes": entry.join.notes,
+        "groups": groups,
+        "stores": stores,
+    })
+}
+
+/// Records what changed between two states of an entry; a no-op records nothing.
+async fn record_changes(
+    list: &List,
+    user: &User,
+    before: &Joined<Item, ListEntry>,
+    after: &Joined<Item, ListEntry>,
+) -> laravel::Result<()> {
+    let (from, to) = (audited(before), audited(after));
+    let mut changes = serde_json::Map::new();
+
+    for (field, was) in from.as_object().expect("audited values are an object") {
+        if &to[field] != was {
+            changes.insert(field.clone(), json!({ "from": was, "to": to[field] }));
+        }
+    }
+
+    if !changes.is_empty() {
+        ItemEvent::record(
+            after.id,
+            list.id,
+            user.id,
+            "updated",
+            serde_json::Value::Object(changes),
+        )
+        .await?;
+    }
+
+    Ok(())
 }

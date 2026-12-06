@@ -103,16 +103,8 @@ async fn groups_and_stores_support_the_full_crud_shape(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn deleting_a_group_or_store_detaches_it_from_items(app: Application) -> laravel::Result<()> {
+async fn deleting_a_group_or_store_detaches_it_from_items_and_lists(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-
-    let list = app
-        .post("/api/lists")
-        .acting_as(&user)
-        .json(json!({ "name": "Weekly groceries" }))
-        .await;
-    list.assert_created();
-    let list_id = list.json()["id"].as_i64().expect("list id");
 
     let group = app
         .post("/api/groups")
@@ -129,6 +121,14 @@ async fn deleting_a_group_or_store_detaches_it_from_items(app: Application) -> l
         .await;
     store.assert_created();
     let store_id = store.json()["id"].as_i64().expect("store id");
+
+    let list = app
+        .post("/api/lists")
+        .acting_as(&user)
+        .json(json!({ "name": "Weekly groceries", "groups": [group_id], "stores": [store_id] }))
+        .await;
+    list.assert_created();
+    let list_id = list.json()["id"].as_i64().expect("list id");
 
     let item = app
         .post(format!("/api/lists/{list_id}/items"))
@@ -159,9 +159,17 @@ async fn deleting_a_group_or_store_detaches_it_from_items(app: Application) -> l
         Some("Corner Shop"),
         "the store association is untouched"
     );
+    assert!(
+        body["groups"].as_array().expect("list groups").is_empty(),
+        "the list no longer offers the group"
+    );
+    assert_eq!(
+        body["stores"][0]["name"], "Corner Shop",
+        "the list still offers its store"
+    );
 
     // And the item is still fully editable.
-    app.patch(format!("/api/items/{item_id}"))
+    app.patch(format!("/api/lists/{list_id}/items/{item_id}"))
         .acting_as(&user)
         .json(json!({ "purchased": true }))
         .await

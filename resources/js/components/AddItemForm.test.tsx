@@ -7,7 +7,7 @@ import AddItemForm from './AddItemForm';
 function renderForm(succeeds = true) {
     const onAdd = vi.fn(() => Promise.resolve(succeeds));
 
-    render(<AddItemForm listId={1} onAdd={onAdd} onPick={() => {}} />);
+    render(<AddItemForm toBuyHere={[]} onAdd={onAdd} />);
 
     return {
         onAdd,
@@ -61,5 +61,21 @@ describe('AddItemForm', () => {
 
         await waitFor(() => expect(document.activeElement).toBe(name));
         expect(name.value).toBe('Milk');
+    });
+
+    it('adds a picked suggestion the same way, with any quantity typed', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(JSON.stringify([{ id: 3, name: 'Crisps' }])))),
+        );
+        const { onAdd, name, quantity } = renderForm();
+
+        await userEvent.type(quantity, '2');
+        await userEvent.type(name, 'cri');
+        await userEvent.click(await screen.findByRole('option', { name: 'Crisps' }));
+
+        expect(onAdd).toHaveBeenCalledWith({ name: 'Crisps', quantity: '2' });
+        await waitFor(() => expect(name.value).toBe(''));
+        expect(document.activeElement).toBe(name);
     });
 });

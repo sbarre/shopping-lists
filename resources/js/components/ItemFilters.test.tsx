@@ -32,6 +32,11 @@ describe('ItemFilters', () => {
     it('picks a status from the segmented control', async () => {
         const { latest } = renderFilters();
 
+        expect(screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual([
+            'To buy',
+            'Bought',
+            'All',
+        ]);
         expect((screen.getByRole('radio', { name: 'All' }) as HTMLInputElement).checked).toBe(true);
 
         await userEvent.click(screen.getByRole('radio', { name: 'To buy' }));
@@ -46,5 +51,19 @@ describe('ItemFilters', () => {
 
         await userEvent.type(screen.getByRole('searchbox', { name: 'Filter items by name' }), 'milk');
         expect(latest()?.text).toBe('milk');
+    });
+
+    it('clears the name filter in one tap and keeps focus in it', async () => {
+        const { latest } = renderFilters();
+        const input = screen.getByRole('searchbox', { name: 'Filter items by name' });
+
+        expect(screen.queryByRole('button', { name: 'Clear name filter' })).toBeNull();
+
+        await userEvent.type(input, 'milk');
+        await userEvent.click(screen.getByRole('button', { name: 'Clear name filter' }));
+
+        expect(latest()?.text).toBe('');
+        expect(document.activeElement).toBe(input);
+        expect(screen.queryByRole('button', { name: 'Clear name filter' })).toBeNull();
     });
 });

@@ -1,4 +1,4 @@
-use app::models::{Group, User};
+use app::models::{Group, Store, User};
 use laravel::testing::prelude::*;
 
 fn visible_to_of(response: &laravel::testing::TestResponse) -> Vec<i64> {
@@ -181,7 +181,7 @@ async fn a_list_can_be_renamed_and_restricted(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
-async fn deleting_a_list_removes_its_items(app: Application) -> laravel::Result<()> {
+async fn deleting_a_list_keeps_its_items_in_the_catalogue(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let group = laravel::model::create!(Group { name: "Dairy" }).await?;
 
@@ -211,19 +211,74 @@ async fn deleting_a_list_removes_its_items(app: Application) -> laravel::Result<
         .await
         .assert_not_found();
 
-    app.patch(format!("/api/items/{item_id}"))
+    // Milk stays in the catalogue, tags and all, ready to go on another list.
+    app.get("/api/items").acting_as(&user).await.assert_exact_json(json!([{
+        "id": item_id,
+        "name": "Milk",
+        "groups": [{ "id": group.id, "name": "Dairy" }],
+        "stores": [],
+    }]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn lists_offer_the_groups_and_stores_chosen_for_them(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let produce = laravel::model::create!(Group { name: "produce" }).await?;
+    let dairy = laravel::model::create!(Group { name: "Dairy" }).await?;
+    let costco = laravel::model::create!(Store { name: "Costco" }).await?;
+
+    // None chosen means none offered.
+    let bare = app
+        .post("/api/lists")
         .acting_as(&user)
-        .json(json!({ "purchased": true }))
+        .json(json!({ "name": "Party" }))
+        .await;
+    bare.assert_created().assert_json(json!({ "groups": [], "stores": [] }));
+
+    let created = app
+        .post("/api/lists")
+        .acting_as(&user)
+        .json(json!({ "name": "Weekly", "groups": [produce.id, dairy.id], "stores": [costco.id] }))
+        .await;
+    created.assert_created().assert_json(json!({
+        "groups": [{ "id": dairy.id, "name": "Dairy" }, { "id": produce.id, "name": "produce" }],
+        "stores": [{ "id": costco.id, "name": "Costco" }],
+    }));
+    let list_id = created.json()["id"].as_i64().expect("list id");
+
+    // Updates replace the sets wholesale; omitted sets are left alone.
+    app.patch(format!("/api/lists/{list_id}"))
+        .acting_as(&user)
+        .json(json!({ "groups": [dairy.id] }))
         .await
-        .assert_not_found();
+        .assert_ok()
+        .assert_json(json!({
+            "groups": [{ "id": dairy.id, "name": "Dairy" }],
+            "stores": [{ "id": costco.id, "name": "Costco" }],
+        }));
 
-    app.assert_database_missing("items", json!({ "id": item_id })).await;
-    app.assert_database_missing("group_item", json!({ "item_id": item_id }))
-        .await;
+    app.get(format!("/api/lists/{list_id}"))
+        .acting_as(&user)
+        .await
+        .assert_json(json!({ "groups": [{ "name": "Dairy" }], "stores": [{ "name": "Costco" }] }));
 
-    // The group survives; only its association with the deleted item is gone.
-    app.assert_database_has("groups", json!({ "id": group.id, "name": "Dairy" }))
-        .await;
+    let index = app.get("/api/lists").acting_as(&user).await;
+    index.assert_json(json!([{ "name": "Weekly", "groups": [{ "name": "Dairy" }] }]));
+
+    app.patch(format!("/api/lists/{list_id}"))
+        .acting_as(&user)
+        .json(json!({ "stores": [] }))
+        .await
+        .assert_ok()
+        .assert_json(json!({ "stores": [] }));
+
+    app.post("/api/lists")
+        .acting_as(&user)
+        .json(json!({ "name": "Ghost", "groups": [999_999], "stores": [999_999] }))
+        .await
+        .assert_invalid(&["groups.0", "stores.0"]);
 
     Ok(())
 }

@@ -58,14 +58,14 @@ async fn activity_spans_every_visible_list_newest_first(app: Application) -> lar
     let milk = new_item(&app, &sam, weekly, "Milk").await;
     new_item(&app, &alex, party, "Crisps").await;
 
-    app.patch(format!("/api/items/{milk}"))
+    app.patch(format!("/api/lists/{weekly}/items/{milk}"))
         .acting_as(&alex)
         .json(json!({ "purchased": true }))
         .await
         .assert_ok();
 
-    // Deleting an item keeps its activity, under the name it had.
-    app.delete(format!("/api/items/{milk}"))
+    // Taking an item off its list keeps its activity.
+    app.delete(format!("/api/lists/{weekly}/items/{milk}"))
         .acting_as(&sam)
         .await
         .assert_no_content();
@@ -109,8 +109,8 @@ async fn activity_respects_list_visibility(app: Application) -> laravel::Result<
     let gift = new_item(&app, &owner, secret, "Gift").await;
     new_item(&app, &owner, shared, "Bread").await;
 
-    // Even after the item is gone, a restricted list's activity stays private.
-    app.delete(format!("/api/items/{gift}"))
+    // Even after the item is off the list, a restricted list's activity stays private.
+    app.delete(format!("/api/lists/{secret}/items/{gift}"))
         .acting_as(&owner)
         .await
         .assert_no_content();
@@ -143,7 +143,7 @@ async fn activity_pages_back_in_hundreds(app: Application) -> laravel::Result<()
 
     // One creation plus 104 toggles: 105 events.
     for purchased in (0..104).map(|n| n % 2 == 0) {
-        app.patch(format!("/api/items/{item}"))
+        app.patch(format!("/api/lists/{list}/items/{item}"))
             .acting_as(&user)
             .json(json!({ "purchased": purchased }))
             .await

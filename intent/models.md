@@ -1,8 +1,9 @@
 # Models
 
 The data contract. Attribute lists define storage and the API wire format
-(field names below are the JSON keys); rules below define behavior. Users,
-lists, and items also carry `created_at` / `updated_at` timestamps.
+(field names below are the JSON keys); rules below define behavior. Users
+and lists also carry `created_at` / `updated_at` timestamps; items and list
+entries store them too but don't return them.
 
 ## User
 
@@ -26,11 +27,20 @@ edit every list visible to them.
 | created_by | user id | creator; never null |
 | shared | boolean | default `true` |
 | visible_to | set of users | only meaningful when `shared = false`; requests send user-id arrays, every list response includes the users as `{ id, name }` |
+| groups | set of groups | the groups this list offers; requests send id arrays, every list response includes them as `{ id, name }` |
+| stores | set of stores | the stores this list offers; same shape as `groups` |
+
+A list's `groups` and `stores` decide which ones it offers for tagging and
+filtering its items — nothing more. They don't change an item's own groups
+and stores, which may include ones the list doesn't offer, and they don't
+decide which items can be on the list. A list with none chosen offers none:
+a new group or store is offered only by the lists it's added to. Both sets
+replace wholesale on update, like `visible_to`.
 
 ### Sharing rules
 
 - `shared = true` (default): every authenticated user can view and edit the
-  list and its items. The creator is implicitly included.
+  list and its entries. The creator is implicitly included.
 - `shared = false`: only the creator and the users in `visible_to` can view or
   edit. The creator is always implicitly included even if not in `visible_to`.
 - A list invisible to a requester is indistinguishable from one that does not
@@ -41,58 +51,88 @@ edit every list visible to them.
 
 ## Item
 
+The household's catalogue of things to buy — "Milk", "Oat milk" — independent
+of any list. An item is put on lists through list entries (below).
+
 | Field | Type | Notes |
 | --- | --- | --- |
 | id | integer | |
-| list_id | list id | required; an item belongs to exactly one list |
-| name | string | required |
-| quantity | decimal | required on create, defaults to `1`; always > 0 |
-| purchased | boolean | default `false` |
-| groups | set of groups | optional; an item may belong to many groups; requests send id arrays, responses include `id` + `name` |
-| stores | set of stores | optional; an item may belong to many stores; requests send id arrays, responses include `id` + `name` |
+| name | string | required; unique ignoring case ("milk" and "Milk" are one item) |
+| groups | set of groups | optional; requests send id arrays, responses include `id` + `name` |
+| stores | set of stores | optional; requests send id arrays, responses include `id` + `name` |
 
+- Name, groups, and stores belong to the item, not a list: changing them
+  changes the item on every list it's on.
+- `groups` and `stores` are many-to-many. Updates replace the whole set (like
+  `visible_to`); an empty set removes all associations.
+- Items are never deleted through the API. Removing an item from a list, or
+  deleting the list, leaves the item in the catalogue so it can be added
+  again.
+- **Visibility:** an item is visible to a user if it's on at least one list
+  they can see, or on no list at all. An item that only appears on
+  restricted lists you can't see doesn't exist for you.
+
+## List entry
+
+An item on a list: what makes the list "Weekly groceries" contain Milk, how
+much, and whether it's been bought.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| list_id | list id | required |
+| item_id | item id | required; an item is on a list at most once |
+| quantity | decimal | defaults to `1`; always > 0 |
+| purchased | boolean | default `false` |
+| notes | text or `null` | free text, at most 1000 characters; trimmed, and blank is stored as `null` |
+
+- Quantity, purchase state, and notes are per list: buying Milk for
+  "Weekly" leaves it to buy on "Costco", and "the blue one" noted on Weekly
+  isn't seen on Costco. Re-adding an item that's on the list keeps its
+  notes; taking it off the list discards them.
 - Purchase state is a plain toggle; there is no purchased timestamp and no
   automatic clearing.
-- An item's access follows its list: access to the list is access to all its
-  items.
-- `groups` and `stores` are many-to-many: an item may belong to any number of
-  groups or stores. Updates replace the whole set (like `visible_to`); an
-  empty set removes all associations.
+- An entry's access follows its list: access to the list is access to all
+  its entries, and to their items' names, groups, and stores.
+- Over the API an entry is one flat object — its item's fields plus its own:
+  `{ id, list_id, name, quantity, purchased, notes, groups, stores }`, where `id` is
+  the item's id.
 
 ## Item events (audit log)
 
-Every mutation of an item is recorded as an immutable event:
+Every change to an item or one of its list entries is recorded as an
+immutable event, against the list it was made through:
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | id | integer | |
-| item_id | item id | outlives the item (see below) |
-| list_id | list id or `null` | the item's list; decides who may see the event, even after the item is gone. `null` only for events whose item was already deleted when the column was introduced |
+| item_id | item id | |
+| list_id | list id or `null` | the list the change was made through; decides who may see the event. `null` only for events recorded before lists were tracked on events |
 | actor_id | user id | who performed the change |
 | actor | `{ id, name }` or `null` | the actor as the user directory shows them; `null` once that user is deleted |
-| action | `created` \| `updated` \| `deleted` | |
+| action | `created` \| `updated` \| `deleted` | `created`: put on the list; `deleted`: taken off it |
 | changes | object | field-by-field before → after for changed fields (see below) |
 | at | timestamp | when it happened |
 
-An event is visible to whoever can see its list. The per-item events
-endpoint 404s once the item is gone, but its events stay visible in the
-activity feed for as long as their list exists. Events whose list is deleted
-or unknown remain in the database but are no longer reachable over HTTP.
+An event is visible to whoever can see its list, so a rename made through
+"Weekly" shows in the item's history only for people who can see "Weekly".
+Events whose list is deleted or unknown remain in the database but are no
+longer reachable over HTTP.
 
-- `created` records the item's initial field values; `updated` records only
-  the fields that actually changed, each as `{ from, to }` — including
-  `purchased`, so a purchase toggle is visible in the log as e.g.
-  `purchased: { from: false, to: true }`; `deleted` records the item's final
-  values.
-- Events are append-only and outlive their item, their actor, and their
+- `created` records the entry's initial values with its item's name, groups,
+  and stores; `updated` records only the fields that actually changed —
+  entry fields (`quantity`, `purchased`, `notes`) and item fields (`name`, `groups`,
+  `stores`) alike — each as `{ from, to }`, so a purchase toggle is visible
+  in the log as e.g. `purchased: { from: false, to: true }`; `deleted`
+  records the entry's final values with the item's name.
+- Events are append-only and outlive their entry, their actor, and their
   list: the `item_id`/`actor_id`/`list_id` columns are deliberately
-  unconstrained so audit history survives any deletion. A no-op update changes nothing and records
-  no event.
+  unconstrained so audit history survives any deletion. A no-op update
+  changes nothing and records no event.
 - `changes` records `groups`/`stores` as sorted names (human-readable, and
   stable against pivot row order).
 - The log is read-only over HTTP; nothing in the API can write events directly.
-- Auditing covers items only. Lists, groups, and stores have no event log;
-  their creator is still recorded on lists.
+- Auditing covers items and entries only. Lists, groups, and stores have no
+  event log; their creator is still recorded on lists.
 
 ## Group
 
@@ -102,8 +142,8 @@ or unknown remain in the database but are no longer reachable over HTTP.
 | name | string | unique |
 
 A loose category for items (aisle, department, household section). Optional on
-every item. Deleting a group removes it from its items; the items and lists
-survive.
+every item. Deleting a group removes it from its items and lists; the items,
+their entries, and the lists survive.
 
 ## Store
 
@@ -113,12 +153,17 @@ survive.
 | name | string | unique |
 
 Where an item is available. Optional on every item. Deleting a store removes
-it from its items.
+it from its items and lists.
 
 ## Filter semantics
 
-Items may be listed with optional filters. Filters are conjunctive and apply
-only to the associated attribute:
+A list's entries may be listed with optional filters. Filters are conjunctive
+and apply only to the associated attribute — stores and groups are the
+item's, purchase state is the entry's. On a list, an item's stores and groups
+count only where the list offers them: an item tagged only with stores the
+list doesn't offer is untagged as far as that list's store filter is
+concerned (and likewise for groups), matching what its row shows. Search
+(`search.md`), which has no list, uses all of an item's tags.
 
 - **Store filter (`store = X`)**: an item matches if `X` is among its stores
   **or it has no stores**. Filtering by `X` hides items whose stores exclude
@@ -132,11 +177,15 @@ only to the associated attribute:
 Combining filters, e.g. `store = X&group = Y`: item must (store X or null)
 **and** (group Y or null).
 
+## Recipe
+
+Named sets of catalogue items; see `recipes.md`.
+
 ## Access summary
 
 | Actor | Can do |
 | --- | --- |
 | Unauthenticated | log in, nothing else |
-| Any authenticated user | view/edit shared lists, items, groups, stores |
-| Creator / member of a restricted list | additionally view/edit that list and its items |
+| Any authenticated user | view/edit shared lists and their entries, visible items, groups, stores |
+| Creator / member of a restricted list | additionally view/edit that list, its entries, and their items |
 | Operator (CLI only) | create/delete users, reset passwords |

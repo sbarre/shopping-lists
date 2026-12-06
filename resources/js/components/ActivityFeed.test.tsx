@@ -31,7 +31,7 @@ describe('ActivityFeed', () => {
         render(<ActivityFeed initial={[entry(1, { action: 'deleted', actor: null })]} />);
 
         const item = screen.getByRole('listitem');
-        expect(item.textContent).toBe('Milk on WeeklyA former user deleted this · just now');
+        expect(item.textContent).toBe('Milk on WeeklyA former user removed this · just now');
         expect(screen.getByRole('link', { name: 'Milk' }).getAttribute('href')).toBe('/lists/3');
     });
 

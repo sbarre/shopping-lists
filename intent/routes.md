@@ -36,10 +36,10 @@ Users are created and removed only via the CLI (see `README.md`).
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/api/lists` | Lists visible to the caller, newest first, each with its `items_count` (`200`) |
-| POST | `/api/lists` | `{ name, shared?, visible_to? }` → `201` with the created list |
-| GET | `/api/lists/{list}` | One list with its items, alphabetically (`200`); `404` if invisible or missing |
-| PATCH | `/api/lists/{list}` | `{ name?, shared?, visible_to? }` → `200`; `404` if invisible |
-| DELETE | `/api/lists/{list}` | Deletes the list and its items → `204`; `404` if invisible |
+| POST | `/api/lists` | `{ name, shared?, visible_to?, groups?, stores? }` → `201` with the created list |
+| GET | `/api/lists/{list}` | One list with its entries as `items`, alphabetically (`200`); `404` if invisible or missing |
+| PATCH | `/api/lists/{list}` | `{ name?, shared?, visible_to?, groups?, stores? }` → `200`; `404` if invisible |
+| DELETE | `/api/lists/{list}` | Deletes the list and its entries → `204`; its items stay in the catalogue; `404` if invisible |
 
 Every list response includes `visible_to` as `{ id, name }` entries, the same
 shape as `/api/users` — users never see each other's email.
@@ -49,16 +49,36 @@ It is only accepted when `shared = false`; sending it alongside
 `shared = true` is a validation error (`422`). Setting `shared = true` leaves
 `visible_to` untouched but inert.
 
+Every list response also includes the list's `groups` and `stores` as
+`{ id, name }` entries, alphabetically. In requests they're id arrays that
+replace the previous sets wholesale (`[]` clears them); an unknown id is a
+validation error (`422`).
+
 ## Items
+
+Items are addressed through the list they're on; `{item}` is the item's id.
+Every response below is an entry in the flat shape from `models.md`.
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/api/lists/{list}/items` | Items of the list, alphabetically (`200`); `404` if the list is invisible |
-| POST | `/api/lists/{list}/items` | `{ name, quantity?, groups?, stores? }` → `201`; `404` if the list is invisible |
-| PATCH | `/api/items/{item}` | Any of `{ name?, quantity?, purchased?, groups?, stores? }` → `200`; `404` if item or its list is invisible |
-| DELETE | `/api/items/{item}` | Deletes the item → `204`; `404` if item or its list is invisible |
-| GET | `/api/items` | Free-text item search with `group`/`store` filters → `200`; see `search.md` |
+| GET | `/api/lists/{list}/items` | The list's entries, alphabetically (`200`); `404` if the list is invisible |
+| POST | `/api/lists/{list}/items` | `{ name, quantity?, groups?, stores? }` → puts the item on the list to buy; `404` if the list is invisible |
+| PATCH | `/api/lists/{list}/items/{item}` | Any of `{ name?, quantity?, purchased?, notes?, groups?, stores? }` → `200`; `404` if the list is invisible or the item isn't on it |
+| DELETE | `/api/lists/{list}/items/{item}` | Takes the item off the list → `204`; the item stays in the catalogue; `404` as for `PATCH` |
+| GET | `/api/items` | Free-text search over the catalogue → `200`; see `search.md` |
 
+- **Adding is by name.** `POST` looks the name up in the catalogue, ignoring
+  case and surrounding whitespace. A new name creates the item (with any
+  `groups`/`stores` sent) and puts it on the list → `201`. An existing item
+  that isn't on the list is put on it → `201`; one that is on it is marked
+  to buy → `200`. Either way a sent `quantity` is set on the entry, and
+  `groups`/`stores` are ignored for an item that already existed. Adding
+  never creates a second item or a second entry.
+- `PATCH` splits its fields: `quantity`, `purchased`, and `notes` change
+  this list's entry; `name`, `groups`, and `stores` change the item on every
+  list. `notes: null` or blank notes clear them; notes over 1000 characters
+  → `422`.
+  Renaming to another item's name (ignoring case) → `422` on `name`.
 - `PATCH` is the purchase toggle: `{ "purchased": true }`. The toggle is
   idempotent — toggling to the current state is a no-op that still returns
   `200`.
@@ -71,11 +91,10 @@ It is only accepted when `shared = false`; sending it alongside
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/api/items/{item}/events` | Audit history, newest first, each event with its `actor` (`200`); `404` if item or its list is invisible |
+| GET | `/api/items/{item}/events` | The item's history across the lists the caller can see, newest first, each event with its `actor` and `list` `{ id, name }` (`200`); `404` if the item is invisible |
 | GET | `/api/events` | Activity across every visible list, newest first: at most 100 events, each with `actor`, `item` `{ id, name }`, and `list` `{ id, name }` (`200`). `?before=<event id>` returns the next 100 older events |
 
-A deleted item's `name` in the activity feed is the one recorded when it was
-deleted. Visibility follows the event's list (see `models.md`).
+Visibility follows each event's list (see `models.md`).
 
 Read-only. No endpoint creates, modifies, or deletes events; every mutation
 endpoint above records events itself (see `models.md`).
@@ -106,11 +125,13 @@ The web UI is a thin Inertia client over the endpoints above:
 | Method | URL | Purpose |
 | --- | --- | --- |
 | GET | `/` | Home: the caller's visible lists (see `ui.md`) |
-| GET | `/lists/new` | New list form, with the other users as restriction choices |
-| GET | `/lists/{list}` | List detail with its items, all groups and stores for the edit sheet, and the remembered `storeFilter` (a store id, or `null`) |
+| GET | `/lists/new` | New list form, with the other users as restriction choices and every group and store to choose from |
+| GET | `/lists/{list}` | List detail with its items, the list's own groups and stores (what the edit sheet and filters offer), and the remembered `storeFilter` and `groupFilter` (an id, or `null`) |
 | PUT | `/store-filter` | `{ store }` → remember that store on this device and redirect back; unknown store → back with a `store` error |
 | DELETE | `/store-filter` | Forget the remembered store and redirect back |
-| GET | `/lists/{list}/edit` | Edit list form, pre-filled with name, sharing, and `visibleTo` ids |
+| PUT | `/group-filter` | `{ group }` → remember that group on this device and redirect back; unknown group → back with a `group` error |
+| DELETE | `/group-filter` | Forget the remembered group and redirect back |
+| GET | `/lists/{list}/edit` | Edit list form, pre-filled with name, sharing, `visibleTo` ids, and the list's group and store ids, with every group and store to choose from |
 | GET | `/activity` | The newest page of `/api/events` |
 | GET | `/settings` | Groups and stores, each alphabetically, for managing them |
 | GET | `/login` | Login form; logged-in users are sent to `/` |
@@ -121,9 +142,15 @@ Every page except `/login` requires a session: a guest is redirected to
 `/login` and returned to the page they originally wanted after logging in.
 A list page for an invisible or missing list renders the `404` error page.
 Pages only render data; every write to app data goes through the `/api`
-endpoints. The store filter is a per-device preference, not app data: it
-lives in an encrypted `store_filter` cookie that lasts as long as browsers
-allow (400 days) and is set and cleared by the web routes above.
+endpoints. The store and group filters are per-device preferences, not app
+data: each lives in an encrypted cookie (`store_filter`, `group_filter`)
+that lasts as long as browsers allow (400 days) and is set and cleared by
+the web routes above. A remembered store or group that no longer exists is
+`null`.
+
+## Recipes
+
+Recipes, their API, and their pages are specified in `recipes.md`.
 
 ## Error contract
 
@@ -131,6 +158,6 @@ allow (400 days) and is set and cleared by the web routes above.
 | --- | --- |
 | Unauthenticated request to any `/api/*` endpoint except `/api/login` | `401` |
 | Resource missing **or invisible** to the caller | `404` |
-| Validation failure (name required, non-positive quantity, unknown group/store/user id, `visible_to` misuse, duplicate name) | `422` with per-field messages |
+| Validation failure (name required, non-positive quantity, unknown group/store/user id, `visible_to` misuse, duplicate group/store name, renaming an item to another item's name) | `422` with per-field messages |
 
 Invisible-resource `404`s never reveal that the resource exists.

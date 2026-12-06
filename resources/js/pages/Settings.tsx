@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 
 import { api, errorMessage } from '../api';
 import { byName } from '../sort';
@@ -23,6 +23,13 @@ export default function Settings({ groups, stores }: Props) {
                     ‹
                 </Link>
                 <h1 className="text-2xl">Settings</h1>
+                <Form action="/logout" method="post" className="ml-auto">
+                    {({ processing }) => (
+                        <button type="submit" disabled={processing} className="link text-sm disabled:opacity-50">
+                            Sign out
+                        </button>
+                    )}
+                </Form>
             </header>
 
             <main className="mx-auto max-w-lg space-y-8 px-4 py-6">
@@ -88,7 +95,7 @@ function TagSection({ title, noun, endpoint, initial }: TagSectionProps) {
     }
 
     async function remove(tag: Tag) {
-        if (!window.confirm(`Delete "${tag.name}"? Items keep existing and only lose this ${noun}.`)) {
+        if (!window.confirm(`Delete "${tag.name}"? Items and lists keep existing and only lose this ${noun}.`)) {
             return;
         }
 

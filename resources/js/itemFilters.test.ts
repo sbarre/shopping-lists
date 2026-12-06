@@ -5,11 +5,14 @@ import { filterItems, NO_FILTER, type ItemFilter } from './itemFilters';
 const costco = { id: 1, name: 'Costco' };
 const coop = { id: 2, name: 'Co-op' };
 
+const dairy = { id: 1, name: 'Dairy' };
+const bakery = { id: 2, name: 'Bakery' };
+
 const items = [
-    { id: 1, name: 'Oat milk', purchased: false, stores: [costco] },
-    { id: 2, name: 'Bread', purchased: true, stores: [] },
-    { id: 3, name: 'Semi-skimmed Milk', purchased: true, stores: [coop] },
-    { id: 4, name: 'Eggs', purchased: false, stores: [costco, coop] },
+    { id: 1, name: 'Oat milk', purchased: false, stores: [costco], groups: [dairy] },
+    { id: 2, name: 'Bread', purchased: true, stores: [], groups: [bakery] },
+    { id: 3, name: 'Semi-skimmed Milk', purchased: true, stores: [coop], groups: [dairy] },
+    { id: 4, name: 'Eggs', purchased: false, stores: [costco, coop], groups: [] },
 ];
 
 function names(filter: Partial<ItemFilter>): string[] {
@@ -29,6 +32,17 @@ describe('filterItems', () => {
     it("shows a store's items plus items with no store, hiding other stores' items", () => {
         expect(names({ storeId: costco.id })).toEqual(['Oat milk', 'Bread', 'Eggs']);
         expect(names({ storeId: coop.id })).toEqual(['Bread', 'Semi-skimmed Milk', 'Eggs']);
+    });
+
+    it("counts only the list's offered stores, so an item with none of them passes as untagged", () => {
+        const costcoOnly = [costco.id];
+
+        expect(filterItems(items, { ...NO_FILTER, storeId: costco.id }, costcoOnly).map((item) => item.name)).toEqual([
+            'Oat milk',
+            'Bread',
+            'Semi-skimmed Milk',
+            'Eggs',
+        ]);
     });
 
     it('matches names as a trimmed, case-insensitive substring', () => {

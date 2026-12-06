@@ -14,6 +14,18 @@ describe('describeEvent', () => {
         expect(describeEvent(event({}, { action: 'created', actor: null }))).toBe('A former user added this');
     });
 
+    it('says "removed this" when the item was taken off its list', () => {
+        expect(describeEvent(event({}, { action: 'deleted' }))).toBe('Sam removed this');
+    });
+
+    it('says where it happened when that was another list than this one', () => {
+        const onCostco = event({ purchased: { from: false, to: true } }, { list: { id: 2, name: 'Costco' } });
+
+        expect(describeEvent(onCostco, 1)).toBe('Sam marked this bought on Costco');
+        expect(describeEvent(onCostco, 2)).toBe('Sam marked this bought');
+        expect(describeEvent(onCostco)).toBe('Sam marked this bought');
+    });
+
     it('describes purchase toggles', () => {
         expect(describeEvent(event({ purchased: { from: false, to: true } }))).toBe('Sam marked this bought');
         expect(describeEvent(event({ purchased: { from: true, to: false } }))).toBe('Sam marked this not bought');
@@ -26,6 +38,11 @@ describe('describeEvent', () => {
         expect(describeEvent(event({ quantity: { from: '1', to: '1.5' } }))).toBe(
             'Sam changed the quantity from 1 to 1.5',
         );
+    });
+
+    it('describes notes changes without quoting them', () => {
+        expect(describeEvent(event({ notes: { from: null, to: 'The blue one' } }))).toBe('Sam changed the notes');
+        expect(describeEvent(event({ notes: { from: 'The blue one', to: null } }))).toBe('Sam cleared the notes');
     });
 
     it('describes group and store changes, including clearing them', () => {

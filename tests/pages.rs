@@ -1,4 +1,4 @@
-use app::models::User;
+use app::models::{Group, Store, User};
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
 
@@ -148,14 +148,32 @@ async fn the_list_detail_page_shows_the_lists_items(app: Application) -> laravel
         .await;
     store.assert_created();
 
-    app.patch(format!("/api/items/{}", eggs.json()["id"].as_i64().expect("item id")))
+    let unoffered = app
+        .post("/api/stores")
         .acting_as(&owner)
-        .json(json!({ "groups": [group.json()["id"].as_i64().expect("group id")], "stores": [store.json()["id"].as_i64().expect("store id")] }))
+        .json(json!({ "name": "Elsewhere" }))
+        .await;
+    unoffered.assert_created();
+
+    let group_id = group.json()["id"].as_i64().expect("group id");
+    let store_id = store.json()["id"].as_i64().expect("store id");
+
+    app.patch(format!("/api/lists/{list_id}"))
+        .acting_as(&owner)
+        .json(json!({ "groups": [group_id], "stores": [store_id] }))
         .await
         .assert_ok();
 
-    // The sheet edits items against the global groups and stores, so the page
-    // carries both the item associations and the full picker lists.
+    app.patch(format!(
+        "/api/lists/{list_id}/items/{}",
+        eggs.json()["id"].as_i64().expect("item id")
+    ))
+    .acting_as(&owner)
+    .json(json!({ "groups": [group_id], "stores": [store_id] }))
+    .await
+    .assert_ok();
+
+    // The page carries the items' tags and only the groups and stores this list offers.
     app.get(format!("/lists/{list_id}"))
         .acting_as(&member)
         .await
@@ -169,7 +187,8 @@ async fn the_list_detail_page_shows_the_lists_items(app: Application) -> laravel
         .equals("items.1.quantity", "2")
         .equals("items.1.purchased", false)
         .equals("groups.0.name", "Produce")
-        .equals("stores.0.name", "Co-op");
+        .equals("stores.0.name", "Co-op")
+        .missing("stores.1");
 
     // Guests are sent to log in; restricted lists stay 404 for outsiders.
     app.get(format!("/lists/{list_id}")).await.assert_redirect_to("/login");
@@ -223,7 +242,11 @@ async fn the_new_list_page_lists_the_rest_of_the_household(app: Application) -> 
     // Guests are sent to log in.
     app.get("/lists/new").await.assert_redirect_to("/login");
 
-    // The form offers the two *other* users for restrictions, not yourself.
+    laravel::model::create!(Group { name: "Produce" }).await?;
+    laravel::model::create!(Store { name: "Co-op" }).await?;
+
+    // The form offers the two *other* users for restrictions, not yourself,
+    // and every group and store to choose from.
     app.get("/lists/new")
         .acting_as(&owner)
         .await
@@ -232,7 +255,9 @@ async fn the_new_list_page_lists_the_rest_of_the_household(app: Application) -> 
         .has("users")
         .equals("users.0.name", "Bo")
         .equals("users.1.name", "Cy")
-        .missing("users.2");
+        .missing("users.2")
+        .equals("groups.0.name", "Produce")
+        .equals("stores.0.name", "Co-op");
 
     Ok(())
 }
@@ -243,10 +268,14 @@ async fn the_edit_list_page_is_prefilled_and_supports_deletion(app: Application)
     let member = User::factory().create().await?;
     let outsider = User::factory().create().await?;
 
+    let dairy = laravel::model::create!(Group { name: "Dairy" }).await?;
+    laravel::model::create!(Group { name: "Bakery" }).await?;
+    let costco = laravel::model::create!(Store { name: "Costco" }).await?;
+
     let list = app
         .post("/api/lists")
         .acting_as(&owner)
-        .json(json!({ "name": "Weekly groceries" }))
+        .json(json!({ "name": "Weekly groceries", "groups": [dairy.id], "stores": [costco.id] }))
         .await;
     list.assert_created();
     let list_id = list.json()["id"].as_i64().expect("list id");
@@ -259,7 +288,12 @@ async fn the_edit_list_page_is_prefilled_and_supports_deletion(app: Application)
         .equals("list.name", "Weekly groceries")
         .equals("list.shared", true)
         .has("users")
-        .missing("users.2");
+        .missing("users.2")
+        .equals("groups.0.name", "Bakery")
+        .equals("groups.1.name", "Dairy")
+        .equals("stores.0.name", "Costco")
+        .equals("groupIds", json!([dairy.id]))
+        .equals("storeIds", json!([costco.id]));
 
     // Restricting through the API is reflected on the edit page…
     app.patch(format!("/api/lists/{list_id}"))
@@ -403,6 +437,65 @@ async fn the_store_filter_is_remembered_until_cleared(app: Application) -> larav
         .await
         .assert_inertia()
         .equals("storeFilter", serde_json::Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_group_filter_is_remembered_until_cleared(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let dairy = laravel::model::create!(Group { name: "Dairy" }).await?;
+
+    let list = app
+        .post("/api/lists")
+        .acting_as(&user)
+        .json(json!({ "name": "Weekly groceries" }))
+        .await;
+    let list_page = format!("/lists/{}", list.json()["id"].as_i64().expect("list id"));
+
+    app.put("/group-filter")
+        .form([("group", dairy.id.to_string())])
+        .await
+        .assert_redirect_to("/login");
+
+    app.put("/group-filter")
+        .acting_as(&user)
+        .from(&list_page)
+        .form([("group", dairy.id.to_string())])
+        .await
+        .assert_redirect_to(&list_page)
+        .assert_cookie("group_filter", &dairy.id.to_string());
+
+    app.put("/group-filter")
+        .acting_as(&user)
+        .from(&list_page)
+        .form([("group", "999999")])
+        .await
+        .assert_redirect_back_with_errors(&["group"]);
+
+    app.get(&list_page)
+        .acting_as(&user)
+        .cookie("group_filter", dairy.id.to_string())
+        .await
+        .assert_inertia()
+        .equals("groupFilter", dairy.id)
+        .equals("storeFilter", serde_json::Value::Null);
+
+    app.delete("/group-filter")
+        .acting_as(&user)
+        .from(&list_page)
+        .await
+        .assert_redirect_to(&list_page)
+        .assert_cookie_expired("group_filter");
+
+    // A group deleted since it was remembered no longer filters anything.
+    dairy.clone().delete().await?;
+    app.get(&list_page)
+        .acting_as(&user)
+        .cookie("group_filter", dairy.id.to_string())
+        .await
+        .assert_inertia()
+        .equals("groupFilter", serde_json::Value::Null);
 
     Ok(())
 }

@@ -19,11 +19,23 @@
     --color-bark: #6b5b45;
     --color-moss: #4f5d2f;
     --color-moss-dark: #3c4723;
+    --color-sprout: #dfe8c6;
     --color-ochre: #c8962e;
     --color-rust: #9a3b1f;
 
     --shadow-hard: 4px 4px 0 0 var(--color-ink);
     --shadow-hard-sm: 2px 2px 0 0 var(--color-ink);
+
+    --animate-fill-from-right: fill-from-right 1.5s ease-out forwards;
+
+    @keyframes fill-from-right {
+        from {
+            transform: scaleX(0);
+        }
+        to {
+            transform: scaleX(1);
+        }
+    }
 }
 
 @layer base {
@@ -65,7 +77,7 @@
     }
 
     .field {
-        @apply w-full border-2 border-ink bg-paper px-3 py-2 text-sm text-ink placeholder:text-bark/70 focus:bg-white focus:outline-none;
+        @apply w-full border-2 border-ink bg-paper px-3 py-2 text-base text-ink placeholder:text-bark/70 focus:bg-white focus:outline-none;
     }
 
     .label {

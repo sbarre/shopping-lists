@@ -3,27 +3,32 @@ import { Link, router } from '@inertiajs/react';
 
 import { api, errorMessage } from '../../api';
 import SiteFooter from '../../components/SiteFooter';
+import TagChoices from '../../components/TagChoices';
 
-interface UserOption {
+interface Option {
     id: number;
     name: string;
 }
 
 interface Props {
-    users: UserOption[];
+    users: Option[];
+    groups: Option[];
+    stores: Option[];
 }
 
-export default function Create({ users }: Props) {
+export default function Create({ users, groups, stores }: Props) {
     const [name, setName] = useState('');
     const [shared, setShared] = useState(true);
     const [visibleTo, setVisibleTo] = useState<number[]>([]);
+    const [groupIds, setGroupIds] = useState<number[]>([]);
+    const [storeIds, setStoreIds] = useState<number[]>([]);
     const [error, setError] = useState<string | null>(null);
 
     async function submit(event: React.FormEvent) {
         event.preventDefault();
         setError(null);
 
-        const body: Record<string, unknown> = { name, shared };
+        const body: Record<string, unknown> = { name, shared, groups: groupIds, stores: storeIds };
 
         if (!shared) {
             body.visible_to = visibleTo;
@@ -94,6 +99,9 @@ export default function Create({ users }: Props) {
                             <p className="mt-2 text-xs text-bark">You will always see your own lists.</p>
                         </fieldset>
                     )}
+
+                    <TagChoices legend="Groups" options={groups} chosen={groupIds} onChange={setGroupIds} />
+                    <TagChoices legend="Stores" options={stores} chosen={storeIds} onChange={setStoreIds} />
 
                     {error && <p className="error">{error}</p>}
 

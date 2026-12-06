@@ -1,5 +1,4 @@
 use app::models::{Group, Store, User};
-use laravel::prelude::*;
 use laravel::testing::prelude::*;
 
 async fn create_list(app: &Application, user: &User, body: serde_json::Value) -> i64 {
@@ -9,7 +8,7 @@ async fn create_list(app: &Application, user: &User, body: serde_json::Value) ->
     list.json()["id"].as_i64().expect("list id")
 }
 
-async fn create_item(app: &Application, user: &User, list_id: i64, body: serde_json::Value) -> serde_json::Value {
+async fn create_item(app: &Application, user: &User, list_id: i64, body: serde_json::Value) -> i64 {
     let item = app
         .post(format!("/api/lists/{list_id}/items"))
         .acting_as(user)
@@ -17,7 +16,7 @@ async fn create_item(app: &Application, user: &User, list_id: i64, body: serde_j
         .await;
     item.assert_created();
 
-    item.json()
+    item.json()["id"].as_i64().expect("item id")
 }
 
 fn names_of(response: &laravel::testing::TestResponse) -> Vec<String> {
@@ -72,21 +71,15 @@ async fn search_matches_names_as_a_case_insensitive_substring(app: Application) 
 }
 
 #[laravel::test]
-async fn search_returns_list_context_and_honors_store_filters(app: Application) -> laravel::Result<()> {
+async fn search_returns_catalogue_items_and_honors_store_filters(app: Application) -> laravel::Result<()> {
     let owner = User::factory().create().await?;
-
     let weekly = create_list(&app, &owner, json!({ "name": "Weekly groceries" })).await;
-
     let corner = laravel::model::create!(Store { name: "Corner Shop" }).await?;
     let mega = laravel::model::create!(Store { name: "MegaMart" }).await?;
 
-    create_item(&app, &owner, weekly, json!({ "name": "Milk", "stores": [corner.id] })).await;
-    create_item(&app, &owner, weekly, json!({ "name": "Milk" })).await;
-    create_item(&app, &owner, weekly, json!({ "name": "Milk", "stores": [mega.id] })).await;
-
-    let all = app.get("/api/items?q=milk").acting_as(&owner).await;
-    all.assert_ok();
-    assert_eq!(all.json().as_array().expect("array").len(), 3);
+    let milk = create_item(&app, &owner, weekly, json!({ "name": "Milk", "stores": [corner.id] })).await;
+    create_item(&app, &owner, weekly, json!({ "name": "Oat milk" })).await;
+    create_item(&app, &owner, weekly, json!({ "name": "Soy milk", "stores": [mega.id] })).await;
 
     // The Corner Shop filter passes the store-less item through, per search.md.
     let corner_only = app
@@ -94,20 +87,23 @@ async fn search_returns_list_context_and_honors_store_filters(app: Application) 
         .acting_as(&owner)
         .await;
     corner_only.assert_ok();
-    assert_eq!(corner_only.json().as_array().expect("array").len(), 2);
+    assert_eq!(names_of(&corner_only), ["Milk", "Oat milk"]);
 
-    // Every match carries its list context for the typeahead.
-    let body = all.json();
-    let first = &body[0];
-    assert_eq!(first["list"], json!({ "id": weekly, "name": "Weekly groceries" }));
-    assert_eq!(first["groups"], json!([]));
-    assert!(first["stores"].is_array());
+    // Catalogue items carry no list or purchase state.
+    corner_only.assert_json(json!([{
+        "id": milk,
+        "name": "Milk",
+        "groups": [],
+        "stores": [{ "id": corner.id, "name": "Corner Shop" }],
+    }]));
+    corner_only.assert_json_missing_path("0.list_id");
+    corner_only.assert_json_missing_path("0.purchased");
 
     Ok(())
 }
 
 #[laravel::test]
-async fn search_only_sees_items_from_visible_lists(app: Application) -> laravel::Result<()> {
+async fn search_only_sees_items_on_visible_lists_or_on_none(app: Application) -> laravel::Result<()> {
     let owner = User::factory().create().await?;
     let member = User::factory().create().await?;
     let outsider = User::factory().create().await?;
@@ -121,7 +117,7 @@ async fn search_only_sees_items_from_visible_lists(app: Application) -> laravel:
     .await;
 
     create_item(&app, &owner, shared, json!({ "name": "Milk" })).await;
-    create_item(&app, &owner, secret, json!({ "name": "Chocolate" })).await;
+    let chocolate = create_item(&app, &owner, secret, json!({ "name": "Chocolate" })).await;
 
     let members = app.get("/api/items?q=choc").acting_as(&member).await;
     members.assert_ok();
@@ -130,7 +126,16 @@ async fn search_only_sees_items_from_visible_lists(app: Application) -> laravel:
     // Searching is always 200; invisible items simply never appear.
     let outsiders = app.get("/api/items?q=choc").acting_as(&outsider).await;
     outsiders.assert_ok();
-    assert_eq!(outsiders.json().as_array().expect("array").len(), 0);
+    assert!(names_of(&outsiders).is_empty());
+
+    // Once it's on no list at all, the item is the whole household's again.
+    app.delete(format!("/api/lists/{secret}/items/{chocolate}"))
+        .acting_as(&owner)
+        .await
+        .assert_no_content();
+
+    let orphaned = app.get("/api/items?q=choc").acting_as(&outsider).await;
+    assert_eq!(names_of(&orphaned), ["Chocolate"]);
 
     Ok(())
 }

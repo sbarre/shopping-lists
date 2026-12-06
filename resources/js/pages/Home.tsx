@@ -1,4 +1,5 @@
-import { Link, Form } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
+import { Cog8ToothIcon } from '@heroicons/react/24/solid';
 
 import SiteFooter from '../components/SiteFooter';
 
@@ -9,37 +10,32 @@ interface List {
     items_count: number;
 }
 
+interface Recipe {
+    id: number;
+    name: string;
+    list: { id: number; name: string } | null;
+    items_count: number;
+}
+
 interface Props {
     lists: List[];
+    recipes: Recipe[];
     /** The shared APP_NAME. */
     name: string;
 }
 
-export default function Home({ lists, name }: Props) {
+export default function Home({ lists, recipes, name }: Props) {
     return (
         <div className="min-h-screen">
             <header className="mx-auto flex max-w-lg items-center justify-between px-4 pt-6">
                 <h1 className="text-2xl">{name}</h1>
 
-                <div className="flex items-center gap-4">
-                    <Link href="/settings" className="link text-sm">
-                        Settings
-                    </Link>
-                    <Form action="/logout" method="post">
-                        {({ processing }) => (
-                            <button type="submit" disabled={processing} className="link text-sm disabled:opacity-50">
-                                Sign out
-                            </button>
-                        )}
-                    </Form>
-                </div>
+                <Link href="/settings" aria-label="Settings" className="text-bark hover:text-ink">
+                    <Cog8ToothIcon aria-hidden className="size-6" />
+                </Link>
             </header>
 
             <main className="mx-auto max-w-lg px-4 py-6">
-                <Link href="/lists/new" className="btn btn-primary mb-6 w-full">
-                    New list
-                </Link>
-
                 {lists.length === 0 ? (
                     <p className="text-sm text-bark">No lists yet. Create one to get started.</p>
                 ) : (
@@ -66,6 +62,45 @@ export default function Home({ lists, name }: Props) {
                         ))}
                     </ul>
                 )}
+
+                <Link href="/lists/new" className="btn btn-primary mt-6 w-full">
+                    New list
+                </Link>
+
+                <h2 className="mt-10 mb-4 text-xl">Recipes</h2>
+
+                {recipes.length === 0 ? (
+                    <p className="text-sm text-bark">
+                        No recipes yet. A recipe adds a set of items to a list in one tap.
+                    </p>
+                ) : (
+                    <ul className="card divide-y-2 divide-ink">
+                        {recipes.map((recipe) => (
+                            <li key={recipe.id}>
+                                <Link
+                                    href={`/recipes/${recipe.id}`}
+                                    className="flex items-center justify-between gap-3 px-4 py-4 hover:bg-white"
+                                >
+                                    <div>
+                                        <p className="font-semibold">{recipe.name}</p>
+                                        <p className="text-xs text-bark">
+                                            {recipe.list?.name ?? 'No list'} · {recipe.items_count}{' '}
+                                            {recipe.items_count === 1 ? 'item' : 'items'}
+                                        </p>
+                                    </div>
+
+                                    <span aria-hidden className="text-xl font-bold">
+                                        ›
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                <Link href="/recipes/new" className="btn btn-primary mt-6 w-full">
+                    New recipe
+                </Link>
             </main>
 
             <SiteFooter />

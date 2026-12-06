@@ -3,10 +3,9 @@
 Free-text search over items, plus the client-side filtering that lives next
 to it. Two consumers drive this:
 
-1. **Typeahead when adding an item** (global). As the user types a name in
-   the add-item input, matching *existing* items are surfaced so they can
-   pick the existing one instead of creating a duplicate. Each match shows
-   its list, because the same name may exist in more than one list.
+1. **Typeahead when adding an item.** As the user types a name in the
+   add-item input, matching catalogue items are suggested, so the household
+   reuses "Milk" instead of inventing "milk 2%".
 2. **Type-as-you-filter in the list view** (client-side only). Filtering the
    items already loaded for one list happens in the browser; there is no
    endpoint for it. It uses the endpoint's matching rules — a
@@ -17,10 +16,9 @@ to it. Two consumers drive this:
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/api/items` | Free-text search over items → `200` with an array |
+| GET | `/api/items` | Free-text search over the item catalogue → `200` with an array |
 
-`GET /api/items` is the top-level item collection; item mutations stay
-addressed individually at `/api/items/{item}`, and per-list listing stays at
+`GET /api/items` is the catalogue; entries are listed and changed through
 `/api/lists/{list}/items`.
 
 ### Parameters
@@ -44,32 +42,27 @@ rules (`routes.md`).
 - No pagination and no result cap: household item counts are small by
   construction. If that ever stops being true, pagination is a follow-up,
   not a v1 concern.
-- Results are ordered by item name (case-insensitive), then list name, so
-  typeahead results are stable and alphabetical.
+- Results are ordered by item name (case-insensitive), so typeahead results
+  are stable and alphabetical.
 
 ### Visibility
 
-Search only ever returns items from lists visible to the caller — the same
-rule as every other item endpoint. A restricted list's items simply do not
-appear for users who can't see the list. There is no separate error case:
+Search only ever returns items visible to the caller (`models.md`): items
+on a list they can see, or on no list. An item that's only on restricted
+lists they can't see simply doesn't appear. There is no separate error case:
 searching is always `200`, just with fewer results.
 
 ### Response
 
-An array of item objects in the same shape as the list-items listing, plus
-the list context the typeahead needs:
+An array of catalogue items:
 
 ```json
 [
   {
     "id": 12,
-    "list_id": 3,
     "name": "Oat milk",
-    "quantity": "1",
-    "purchased": false,
     "groups": [{ "id": 1, "name": "Dairy" }],
-    "stores": [],
-    "list": { "id": 3, "name": "Weekly groceries" }
+    "stores": []
   }
 ]
 ```
@@ -79,22 +72,24 @@ the list context the typeahead needs:
 The endpoint exists to serve this interaction; the API itself is stateless
 about it:
 
-- The add-item input triggers a search once the user has typed at least one
+- The add-item input searches once the user has typed at least one
   non-blank character (no search on empty input — that's "everything").
-- Each match is shown with its list ("Oat milk — Weekly groceries") so the
-  user can tell duplicates apart. At most 8 matches are shown, in the
-  endpoint's order; results for an outdated query are discarded.
-- Selecting an existing match does **not** create anything: a match in the
-  current list opens its item sheet; a match in another list navigates to
-  that list. The API's job is only to make duplicates findable.
-- Suggestions never block adding: submitting the form still creates a new
-  item with the typed name. Escape or leaving the input closes them.
+- At most 8 suggestions are shown, in the endpoint's order; results for an
+  outdated query are discarded. A suggestion that's on the current list and
+  still to buy says "Already on the list" under its name — judged from the
+  list as the page currently holds it, not by the endpoint.
+- Picking a suggestion adds it exactly as typing its name and submitting
+  would (`POST /api/lists/{list}/items` with its name): an item not on the
+  list is put on it, a bought one is marked to buy again. Picking one that's
+  already on the list adds nothing. Either way the suggestions close and
+  the input clears.
+- Suggestions never block adding: submitting the form adds whatever was
+  typed. Escape or leaving the input closes them.
 - The input is an accessible combobox: Arrow Up/Down move through matches,
   Enter selects the highlighted match (or adds the item when none is
   highlighted).
-- Deduplication is a *convention, not a constraint*: the API happily allows
-  two items named "Milk" in one list. Search reduces duplicates; it never
-  rejects them.
+- Duplicates are prevented by the model, not by search: item names are
+  unique in the catalogue, and an item is on a list at most once.
 
 ## Explicitly not here
 

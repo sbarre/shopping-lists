@@ -1,7 +1,7 @@
-use laravel::model::{BelongsToMany, HasMany, model};
+use laravel::model::{BelongsToMany, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Item, Person, User};
+use crate::models::{Group, Item, ListEntry, Person, Store, User};
 
 #[model]
 pub struct List {
@@ -15,11 +15,28 @@ pub struct List {
 
     #[belongs_to_many(table = "list_user", foreign_join_key = "list_id", related_join_key = "user_id")]
     pub visible_to: BelongsToMany<Person>,
-    #[has_many]
-    pub items: HasMany<Item>,
+    #[belongs_to_many]
+    pub items: BelongsToMany<Item, ListEntry>,
+    #[belongs_to_many]
+    pub groups: BelongsToMany<Group>,
+    #[belongs_to_many]
+    pub stores: BelongsToMany<Store>,
 }
 
 impl List {
+    /// Every list the user can see, newest first.
+    pub async fn visible(user: &User) -> laravel::Result<Vec<List>> {
+        let mut visible = Vec::new();
+
+        for list in List::query().order_by(List::id.desc()).get().await? {
+            if list.is_visible_to(user).await? {
+                visible.push(list);
+            }
+        }
+
+        Ok(visible)
+    }
+
     /// Restricted lists are visible to their creator and named members only.
     pub async fn is_visible_to(&self, user: &User) -> laravel::Result<bool> {
         if self.shared || self.created_by == user.id {
