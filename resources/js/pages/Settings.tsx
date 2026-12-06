@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Form, Link } from '@inertiajs/react';
 
 import { api, errorMessage } from '../api';
 import { byName } from '../sort';
+import ApiKeySection from '../components/ApiKeySection';
 import SiteFooter from '../components/SiteFooter';
 
 interface Tag {
@@ -183,29 +184,6 @@ function TagSection({ title, noun, endpoint, initial }: TagSectionProps) {
                         ),
                     )}
                 </ul>
-            )}
-        </section>
-    );
-}
-
-function ApiKeySection() {
-    const [apiKey, setApiKey] = useState<string | null>(null);
-
-    useEffect(() => {
-        void fetch('/api/me', { headers: { Accept: 'application/json' } })
-            .then((response) => (response.ok ? response.json() : null))
-            .then((me: { api_key: string } | null) => setApiKey(me?.api_key ?? null));
-    }, []);
-
-    return (
-        <section className="card space-y-4 p-6">
-            <h2 className="text-xl">API key</h2>
-            <p className="text-sm text-bark">
-                Call the API as yourself by sending <code className="font-mono">Authorization: Bearer &lt;key&gt;</code>
-                . Keep it secret: it works like your password.
-            </p>
-            {apiKey && (
-                <code className="block border-2 border-ink bg-paper p-3 font-mono break-all select-all">{apiKey}</code>
             )}
         </section>
     );

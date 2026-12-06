@@ -218,7 +218,8 @@ the `name` prop; no page hard-codes it.
   or store is offered on no list until it's chosen in a list's form.
 - Below them, an API key section: the user's key from `/api/me` (easy to
   select whole) and a note that it's sent as `Authorization: Bearer <key>`
-  and must be kept secret.
+  and must be kept secret; then the MCP server URL (this site's origin plus
+  `/api/mcp`, also easy to select) for connecting an agent with the same key.
 - Header: back to home, "Settings", and "Sign out" at the right — the only
   place to sign out.
 - Mirrors the groups/stores CRUD endpoints and `GET /api/me`.
