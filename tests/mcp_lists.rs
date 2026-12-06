@@ -1,4 +1,4 @@
-use app::models::{List, User};
+use app::models::{Item, ItemEvent, List, Store, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_mcp::testing::InteractsWithMcp;
@@ -76,6 +76,201 @@ async fn missing_and_invisible_lists_are_alike(app: Application) -> laravel::Res
     deleted.assert_error();
     assert_eq!(deleted.text(), "Not Found");
     assert!(List::find(hidden.id).await?.is_some());
+
+    Ok(())
+}
+
+async fn weekly(user: &User) -> laravel::Result<List> {
+    create!(List {
+        name: "Weekly",
+        created_by: user.id,
+    })
+    .await
+}
+
+#[laravel::test]
+async fn add_item_adds_by_name_and_audits(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let list = weekly(&user).await?;
+    let mcp = app.mcp("lists").acting_as(user.clone());
+
+    let added = mcp
+        .call_tool("add_item", json!({ "list": list.id, "name": " Milk ", "quantity": 2 }))
+        .await;
+    added
+        .assert_success()
+        .assert_json_path("name", "Milk")
+        .assert_json_path("quantity", "2")
+        .assert_json_path("purchased", false);
+    let milk = added.json()["id"].as_i64().expect("item id");
+
+    mcp.call_tool("add_item", json!({ "list": list.id, "name": "milk" }))
+        .await
+        .assert_success()
+        .assert_json_path("id", milk);
+    let entries = app
+        .get(format!("/api/lists/{}/items", list.id))
+        .acting_as(&user)
+        .await
+        .json();
+    assert_eq!(entries.as_array().expect("entries").len(), 1);
+
+    let created = ItemEvent::query()
+        .filter(ItemEvent::item_id.eq(milk))
+        .filter(ItemEvent::action.eq("created"))
+        .first()
+        .await?
+        .expect("a created event");
+    assert_eq!(created.actor_id, user.id);
+    assert_eq!(created.list_id, Some(list.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn list_items_filters_like_the_api(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let corner = create!(Store { name: "Corner" }).await?;
+    let mega = create!(Store { name: "Mega" }).await?;
+    let mcp = app.mcp("lists").acting_as(user.clone());
+    let list = mcp
+        .call_tool(
+            "create_list",
+            json!({ "name": "Weekly", "stores": [corner.id, mega.id] }),
+        )
+        .await
+        .json()["id"]
+        .as_i64()
+        .expect("list id");
+
+    for (name, stores) in [("Milk", vec![corner.id]), ("Bread", vec![]), ("Eggs", vec![mega.id])] {
+        mcp.call_tool("add_item", json!({ "list": list, "name": name, "stores": stores }))
+            .await
+            .assert_success();
+    }
+
+    let at_corner = mcp
+        .call_tool("list_items", json!({ "list": list, "store": corner.id }))
+        .await;
+    at_corner.assert_success();
+    let names: Vec<String> = at_corner.json()["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .map(|entry| entry["name"].as_str().expect("name").to_owned())
+        .collect();
+    assert_eq!(names, ["Bread", "Milk"]);
+
+    mcp.call_tool("list_items", json!({ "list": list, "store": 999_999 }))
+        .await
+        .assert_invalid("store");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn update_item_changes_only_what_it_names(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let list = weekly(&user).await?;
+    let mcp = app.mcp("lists").acting_as(user);
+    let milk = mcp
+        .call_tool("add_item", json!({ "list": list.id, "name": "Milk" }))
+        .await
+        .json()["id"]
+        .as_i64()
+        .expect("item id");
+
+    mcp.call_tool(
+        "update_item",
+        json!({ "list": list.id, "item": milk, "notes": "blue one" }),
+    )
+    .await
+    .assert_json_path("notes", "blue one");
+
+    mcp.call_tool(
+        "update_item",
+        json!({ "list": list.id, "item": milk, "purchased": true }),
+    )
+    .await
+    .assert_success()
+    .assert_json_path("purchased", true)
+    .assert_json_path("notes", "blue one");
+
+    mcp.call_tool("update_item", json!({ "list": list.id, "item": milk, "notes": null }))
+        .await
+        .assert_success()
+        .assert_json_path("notes", serde_json::Value::Null);
+
+    mcp.call_tool("update_item", json!({ "list": list.id, "item": milk, "quantity": 0 }))
+        .await
+        .assert_invalid("quantity");
+
+    let undecodable = mcp.call_tool("add_item", json!({ "list": "x", "name": "Milk" })).await;
+    undecodable.assert_error();
+    assert!(
+        undecodable.text().starts_with("The arguments are invalid"),
+        "{}",
+        undecodable.text()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_item_off_the_list_is_not_found(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let on = weekly(&user).await?;
+    let off = weekly(&user).await?;
+    let mcp = app.mcp("lists").acting_as(user);
+    let milk = mcp
+        .call_tool("add_item", json!({ "list": on.id, "name": "Milk" }))
+        .await
+        .json()["id"]
+        .as_i64()
+        .expect("item id");
+
+    let updated = mcp
+        .call_tool(
+            "update_item",
+            json!({ "list": off.id, "item": milk, "purchased": true }),
+        )
+        .await;
+    updated.assert_error();
+    assert_eq!(updated.text(), "Not Found");
+
+    let removed = mcp
+        .call_tool("remove_item", json!({ "list": off.id, "item": milk }))
+        .await;
+    removed.assert_error();
+    assert_eq!(removed.text(), "Not Found");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn remove_item_keeps_the_catalogue_item(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let list = weekly(&user).await?;
+    let mcp = app.mcp("lists").acting_as(user.clone());
+    let milk = mcp
+        .call_tool("add_item", json!({ "list": list.id, "name": "Milk" }))
+        .await
+        .json()["id"]
+        .as_i64()
+        .expect("item id");
+
+    mcp.call_tool("remove_item", json!({ "list": list.id, "item": milk }))
+        .await
+        .assert_success()
+        .assert_json_path("ok", true);
+
+    let entries = app
+        .get(format!("/api/lists/{}/items", list.id))
+        .acting_as(&user)
+        .await
+        .json();
+    assert_eq!(entries, json!([]));
+    assert!(Item::find(milk).await?.is_some());
 
     Ok(())
 }

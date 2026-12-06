@@ -2,7 +2,7 @@ use laravel::auth::Authenticate;
 use laravel_mcp::{Mcp, tool};
 
 use crate::http::middleware::ApiKeys;
-use crate::mcp::{KeyHolder, account, lists};
+use crate::mcp::{KeyHolder, account, items, lists};
 
 pub fn register(mcp: &mut Mcp) {
     mcp.server("lists")
@@ -39,6 +39,29 @@ pub fn register(mcp: &mut Mcp) {
         .tool(
             tool("delete_list", lists::delete_list)
                 .description("Delete a list and its entries. Its items stay in the catalogue.")
+                .destructive(),
+        )
+        .tool(
+            tool("list_items", items::list_items)
+                .description(
+                    "A list's items, alphabetically. store and group filters also return items with no store or \
+                     group, which can be bought anywhere.",
+                )
+                .read_only(),
+        )
+        .tool(tool("add_item", items::add_item).description(
+            "Put an item on a list by name. The name is matched in the household catalogue ignoring case, so it \
+             never makes a duplicate. An item already on the list is marked to buy again. groups and stores only \
+             apply to a new item.",
+        ))
+        .tool(tool("update_item", items::update_item).description(
+            "Change an item on a list. quantity, purchased and notes are this list's own; name, groups and stores \
+             belong to the item and change it on every list. purchased: true marks it bought; notes: null clears \
+             the notes.",
+        ))
+        .tool(
+            tool("remove_item", items::remove_item)
+                .description("Take an item off a list. It stays in the catalogue and can be added again.")
                 .destructive(),
         )
         .http("/api/mcp")

@@ -1,4 +1,5 @@
 pub mod account;
+pub mod items;
 pub mod lists;
 
 use laravel::auth::Authenticated;

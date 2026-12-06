@@ -35,10 +35,12 @@ impl ValidationRule for PositiveQuantity {
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct NewItem {
     #[validate(required, max_length(255))]
     pub name: String,
     #[validate(PositiveQuantity)]
+    #[schemars(with = "Option<f64>")]
     pub quantity: Option<Decimal>,
     #[serde(default)]
     #[validate(each(exists(Group::id)))]
@@ -50,21 +52,29 @@ pub struct NewItem {
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct UpdateItem {
     #[validate(required, max_length(255))]
+    #[schemars(with = "Option<String>")]
     pub name: Sometimes<String>,
     #[validate(PositiveQuantity)]
+    #[schemars(with = "Option<f64>")]
     pub quantity: Sometimes<Decimal>,
+    #[schemars(with = "Option<bool>")]
     pub purchased: Sometimes<bool>,
     #[validate(max_length(1000))]
+    #[schemars(with = "Option<String>")]
     pub notes: Sometimes<Option<String>>,
     #[validate(each(exists(Group::id)))]
+    #[schemars(with = "Option<Vec<i64>>")]
     pub groups: Sometimes<Vec<i64>>,
     #[validate(each(exists(Store::id)))]
+    #[schemars(with = "Option<Vec<i64>>")]
     pub stores: Sometimes<Vec<i64>>,
 }
 
 #[laravel::query]
+#[derive(schemars::JsonSchema)]
 pub struct ItemFilters {
     #[validate(exists(Store::id))]
     pub store: Option<i64>,
@@ -111,7 +121,19 @@ pub async fn store(
     list: List,
     Valid(input): Valid<NewItem>,
 ) -> laravel::Result<Response> {
-    ensure_visible(&list, &user).await?;
+    let (entry, added) = put_on_list(&user, &list, &input).await?;
+
+    Ok(if added {
+        Created(entry).into_response()
+    } else {
+        Json(entry).into_response()
+    })
+}
+
+/// Puts the named item on `list` to buy, creating it in the catalogue when it's new. The flag is
+/// whether the item wasn't on the list before.
+pub async fn put_on_list(user: &User, list: &List, input: &NewItem) -> laravel::Result<(Entry, bool)> {
+    ensure_visible(list, user).await?;
 
     let name = input.name.trim();
 
@@ -132,30 +154,31 @@ pub async fn store(
     };
 
     if list.items().joined().find(item.id).await?.is_some() {
-        let before = entry(&list, item.id).await?;
+        let before = entry(list, item.id).await?;
         let mut values = ListEntry::values().purchased(false);
 
-        if let Some(quantity) = input.quantity {
+        if let Some(quantity) = input.quantity.clone() {
             values = values.quantity(quantity);
         }
 
         list.items().update_join_row(&item, values).await?;
 
-        let after = entry(&list, item.id).await?;
-        record_changes(&list, &user, &before, &after).await?;
+        let after = entry(list, item.id).await?;
+        record_changes(list, user, &before, &after).await?;
 
-        return Ok(Json(Entry::new(list.id, &after)).into_response());
+        return Ok((Entry::new(list.id, &after), false));
     }
 
     let quantity = input
         .quantity
+        .clone()
         .unwrap_or_else(|| "1".parse().expect("valid default quantity"));
     list.items().attach((&item, joined!(ListEntry { quantity }))).await?;
 
-    let added = entry(&list, item.id).await?;
+    let added = entry(list, item.id).await?;
     ItemEvent::record(item.id, list.id, user.id, "created", audited(&added)).await?;
 
-    Ok(Created(Entry::new(list.id, &added)).into_response())
+    Ok((Entry::new(list.id, &added), true))
 }
 
 pub async fn update(
