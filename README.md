@@ -51,12 +51,12 @@ the `laravel` console, not by the app's HTTP surface.
 
 | Doc | Covers |
 | --- | --- |
-| [models.md](models.md) | Users, lists, items, list entries, groups, stores; sharing and filter semantics |
-| [routes.md](routes.md) | HTTP surface: auth, list/item/group/store endpoints, web pages, error contract |
-| [search.md](search.md) | Free-text item search, typeahead, and in-list filtering |
-| [ui.md](ui.md) | Web UI screens and visual direction |
-| [recipes.md](recipes.md) | Named sets of items added to and taken off a list together |
-| [bulk_edit.md](bulk_edit.md) | Selecting several items on a list and editing their groups and stores at once |
+| [models.md](intent/models.md) | Users, lists, items, list entries, groups, stores; sharing and filter semantics |
+| [routes.md](intent/routes.md) | HTTP surface: auth, list/item/group/store endpoints, web pages, error contract |
+| [search.md](intent/search.md) | Free-text item search, typeahead, and in-list filtering |
+| [ui.md](intent/ui.md) | Web UI screens and visual direction |
+| [recipes.md](intent/recipes.md) | Named sets of items added to and taken off a list together |
+| [bulk_edit.md](intent/bulk_edit.md) | Selecting several items on a list and editing their groups and stores at once |
 
 ## User management (operator CLI)
 
