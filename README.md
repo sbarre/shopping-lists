@@ -1,34 +1,81 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Shopping Lists
 
-## About Laravel
+### IMPORTANT
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+This is a small personal experiment.  It is not designed to run on the public Internet.  
+Run this on a home network only or behind authentication.
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+## Description
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+A small, multi-user shopping list manager. Households track what to buy in shared
+lists, mark items as purchased, and optionally tie items to groups (e.g.
+"Produce") and stores (e.g. "Costco") to filter what's relevant for a shopping
+trip.
 
-## Learning Laravel
+The JSON API is the primary contract. The web UI is a thin, mobile-friendly
+client over the same behavior; nothing exists in the UI that isn't reachable
+via the API.
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+## Who it's for
 
-## Code of Conduct
+A handful of trusted users. Accounts are local — no self-registration, no
+external identity providers. The list of users is managed by an operator via
+the `laravel` console, not by the app's HTTP surface.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Invariants
 
-## Security Vulnerabilities
+- Every request that touches app data requires an authenticated session.
+  Unauthenticated API requests get `401`.
+- Lists are owned by a creator but shared with **all** users by default.
+  A list may be restricted to a specific set of users; restriction is the
+  exception, never the default. See `models.md` for access rules.
+- Groups and stores are global (not per-list), optional, and deletable;
+  deleting one disassociates its items rather than deleting them.
+- Items form one household catalogue with unique names, and the same item
+  can be on many lists. Quantity, purchase state (a simple boolean toggle),
+  and notes are per list; name, groups, and stores are the item's,
+  everywhere.
+- Item mutations are auditable: who added an item to a list, and every later change —
+  including purchase toggles — is recorded with actor and timestamp, and can
+  never be rewritten through the API.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Out of scope
 
-## License
+- Units of measure, prices, or any per-item metadata beyond quantity, notes,
+  and group/store.
+- Offline sync, push notifications, or native apps (the mobile web UI only).
+- Self-registration, password reset emails, or third-party login.
+- Multiple independent shopping trips with separate item snapshots.
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Intent docs
+
+| Doc | Covers |
+| --- | --- |
+| [models.md](models.md) | Users, lists, items, list entries, groups, stores; sharing and filter semantics |
+| [routes.md](routes.md) | HTTP surface: auth, list/item/group/store endpoints, web pages, error contract |
+| [search.md](search.md) | Free-text item search, typeahead, and in-list filtering |
+| [ui.md](ui.md) | Web UI screens and visual direction |
+| [recipes.md](recipes.md) | Named sets of items added to and taken off a list together |
+| [bulk_edit.md](bulk_edit.md) | Selecting several items on a list and editing their groups and stores at once |
+
+## User management (operator CLI)
+
+Accounts exist only through console commands:
+
+- `laravel user:create` — create a user from a name, email, and password.
+- `laravel user:delete <email>` — remove a user after confirmation. Refuses
+  while the user still owns lists: shared household lists must not disappear
+  with an account, so the operator deletes or reassigns those lists first.
+  Restrictions naming the user are removed with the account.
+- `laravel user:password <email>` — set a new password.
+
+The HTTP API never creates, edits, or deletes users. It only exposes what a
+user needs: their own account (`/api/me`) and a read-only directory of
+everyone's id and name (`/api/users`), so lists can be restricted to people.
+
+## Working agreement
+
+This project follows the triple helix: intent, tests, and implementation evolve
+together. Every behavioural change updates the intent doc nearest it, adds or
+updates a behavior test, and keeps the implementation in line — in the same
+change. Intent files describe the current contract, not change history.
