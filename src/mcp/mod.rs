@@ -1,4 +1,5 @@
 pub mod account;
+pub mod lists;
 
 use laravel::auth::Authenticated;
 use laravel_mcp::{Middleware, Next, Request, Response};

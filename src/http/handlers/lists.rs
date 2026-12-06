@@ -15,6 +15,7 @@ fn shared_by_default() -> bool {
 
 #[laravel::input(fills = List)]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct NewList {
     #[validate(required, max_length(255))]
     pub name: String,
@@ -36,18 +37,24 @@ pub struct NewList {
 
 #[laravel::input(fills = List)]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct UpdateList {
     #[validate(required, max_length(255))]
+    #[schemars(with = "Option<String>")]
     pub name: Sometimes<String>,
+    #[schemars(with = "Option<bool>")]
     pub shared: Sometimes<bool>,
     #[fill(skip)]
     #[validate(prohibited_if(shared, true), each(exists(User::id)))]
+    #[schemars(with = "Option<Vec<i64>>")]
     pub visible_to: Sometimes<Vec<i64>>,
     #[fill(skip)]
     #[validate(each(exists(Group::id)))]
+    #[schemars(with = "Option<Vec<i64>>")]
     pub groups: Sometimes<Vec<i64>>,
     #[fill(skip)]
     #[validate(each(exists(Store::id)))]
+    #[schemars(with = "Option<Vec<i64>>")]
     pub stores: Sometimes<Vec<i64>>,
 }
 
