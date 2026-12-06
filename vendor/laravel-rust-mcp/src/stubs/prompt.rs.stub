@@ -1,0 +1,22 @@
+use laravel_mcp::{Message, Prompt, Request};
+use schemars::JsonSchema;
+use serde::Deserialize;
+
+#[derive(Deserialize, JsonSchema)]
+pub struct {{ Name }}Arguments {
+    /// Describe each argument, so the user knows what to fill in.
+    pub topic: String,
+}
+
+pub struct {{ Name }};
+
+impl Prompt for {{ Name }} {
+    type Arguments = {{ Name }}Arguments;
+
+    const NAME: &'static str = "{{ name }}";
+    const DESCRIPTION: &'static str = "Describe what the prompt asks the model to do.";
+
+    async fn handle(&self, arguments: {{ Name }}Arguments, _request: &Request) -> laravel::Result<Vec<Message>> {
+        Ok(vec![Message::user(arguments.topic)])
+    }
+}

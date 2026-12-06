@@ -1,0 +1,9 @@
+use laravel_mcp::{Middleware, Next, Request, Response};
+
+pub struct {{ Name }};
+
+impl Middleware for {{ Name }} {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        next.run(request).await
+    }
+}

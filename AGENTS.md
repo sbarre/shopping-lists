@@ -5,17 +5,19 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 ## Project Layout
 
 - `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
-- `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).
+- `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`, and the MCP server in `mcp.rs`).
 - `src/http/handlers/` — Request handlers organized by resource.
 - `src/http/middleware/` — Application middleware (including `HandleInertiaRequests`).
 - `src/models/` — Database models and factories.
 - `src/config/` — Application configuration structs.
 - `src/console/` — Console commands.
+- `src/mcp/` — MCP tools, by resource, called by `src/routes/mcp.rs`.
 - `src/events/` & `src/listeners/` — Application events and listeners.
 - `database/migrations/` — SQL migrations.
 - `resources/js/pages/` — Inertia React page components (every file here is bundled as a page).
 - `resources/js/components/` — Shared React components, with their `*.test.tsx` tests alongside.
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
+- `vendor/laravel-rust-mcp/` — Patched copy of the MCP package; see the `[patch]` note in `Cargo.toml`.
 
 ## Commands
 

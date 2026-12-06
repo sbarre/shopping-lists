@@ -1,0 +1,14 @@
+use laravel_mcp::{Request, Resource};
+
+pub struct {{ Name }};
+
+impl Resource for {{ Name }} {
+    const URI: &'static str = "app://{{ name }}";
+    const NAME: &'static str = "{{ name }}";
+    const DESCRIPTION: Option<&'static str> = Some("Describe what the resource holds.");
+    const MIME_TYPE: &'static str = "text/markdown";
+
+    async fn read(&self, _request: &Request) -> laravel::Result<String> {
+        Ok(String::new())
+    }
+}
