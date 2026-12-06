@@ -9,7 +9,7 @@ printf '%s' "$meta" | python3 -c '
 import json, os, sys
 meta = json.load(sys.stdin)
 for pkg in meta["packages"]:
-    if pkg["name"] == "laravel-rust":
+    if pkg["name"] == "laravel-rust" and pkg["source"]:
         print(os.path.join(os.path.dirname(pkg["manifest_path"]), "docs"))
         sys.exit(0)
 sys.exit("laravel-rust package not found in cargo metadata")

@@ -1,9 +1,12 @@
 import inertia from '@inertiajs/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { defineConfig, lazyPlugins } from 'vite-plus';
+import { defineConfig, lazyPlugins, loadEnv } from 'vite-plus';
+
+// When APP_URL names another host (e.g. a Tailscale MagicDNS name), serve dev assets on that interface only...
+const appHost = new URL(loadEnv('development', process.cwd(), 'APP_').APP_URL ?? 'http://localhost').hostname;
+const remoteHost = ['localhost', '127.0.0.1', '[::1]'].includes(appHost) ? null : appHost;
 
 export default defineConfig({
     lint: {
@@ -16,6 +19,12 @@ export default defineConfig({
         singleQuote: true,
         ignorePatterns: ['**/*.md', 'resources/views/**'],
     },
+    test: {
+        include: ['resources/js/**/*.test.{ts,tsx}'],
+        environment: 'happy-dom',
+        // Testing Library unmounts between tests only when `afterEach` is a global...
+        globals: true,
+    },
     plugins: lazyPlugins(() => [
         laravel({
             input: 'resources/js/app.tsx',
@@ -26,10 +35,10 @@ export default defineConfig({
         inertia(),
         react(),
         tailwindcss(),
-        wgslVitePlugin(),
     ]),
     server: {
-        host: 'localhost',
+        host: remoteHost ?? 'localhost',
+        ...(remoteHost && { hmr: { host: remoteHost }, allowedHosts: [remoteHost] }),
         // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.
         watch: { ignored: ['**/storage/**', '**/target/**'] },
     },

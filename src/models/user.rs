@@ -18,6 +18,13 @@ pub struct User {
     pub updated_at: Timestamp,
 }
 
+/// How users appear to each other: a name, never an email.
+#[model(table = "users")]
+pub struct Person {
+    pub id: i64,
+    pub name: String,
+}
+
 #[factory(User)]
 pub struct UserFactory;
 

@@ -1,4 +1,6 @@
+use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
+use laravel::session::StartSession;
 use laravel::{Application, inertia, model};
 
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
@@ -20,10 +22,15 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
-            middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
-            });
+            middleware
+                .web(|web| {
+                    web.append(inertia::middleware(HandleInertiaRequests))
+                        .append(example_middleware);
+                })
+                .api(|api| {
+                    api.prepend(EncryptCookies::default());
+                    api.append(StartSession);
+                });
         })
 }
 

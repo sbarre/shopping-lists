@@ -1,0 +1,109 @@
+import { useState } from 'react';
+import { Link, router } from '@inertiajs/react';
+
+import { api, errorMessage } from '../../api';
+import SiteFooter from '../../components/SiteFooter';
+
+interface UserOption {
+    id: number;
+    name: string;
+}
+
+interface Props {
+    users: UserOption[];
+}
+
+export default function Create({ users }: Props) {
+    const [name, setName] = useState('');
+    const [shared, setShared] = useState(true);
+    const [visibleTo, setVisibleTo] = useState<number[]>([]);
+    const [error, setError] = useState<string | null>(null);
+
+    async function submit(event: React.FormEvent) {
+        event.preventDefault();
+        setError(null);
+
+        const body: Record<string, unknown> = { name, shared };
+
+        if (!shared) {
+            body.visible_to = visibleTo;
+        }
+
+        const response = await api('/api/lists', 'POST', body);
+
+        if (!response.ok) {
+            setError(await errorMessage(response, 'Could not create the list.'));
+
+            return;
+        }
+
+        router.visit('/');
+    }
+
+    function toggleUser(id: number, checked: boolean) {
+        setVisibleTo((current) => (checked ? [...current, id] : current.filter((entry) => entry !== id)));
+    }
+
+    return (
+        <div className="min-h-screen">
+            <header className="mx-auto flex max-w-lg items-center gap-2 px-4 pt-6">
+                <Link href="/" aria-label="Back to lists" className="link px-1 text-2xl leading-none no-underline">
+                    ‹
+                </Link>
+                <h1 className="text-2xl">New list</h1>
+            </header>
+
+            <main className="mx-auto max-w-lg px-4 py-6">
+                <form onSubmit={submit} className="card space-y-6 p-6">
+                    <div>
+                        <label htmlFor="name" className="label">
+                            Name
+                        </label>
+                        <input
+                            id="name"
+                            value={name}
+                            onChange={(event) => setName(event.target.value)}
+                            autoFocus
+                            autoComplete="off"
+                            className="field"
+                        />
+                    </div>
+
+                    <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} />
+                        Share with everyone
+                    </label>
+
+                    {!shared && users.length > 0 && (
+                        <fieldset>
+                            <legend className="label mb-2">Visible to</legend>
+
+                            <div className="space-y-2">
+                                {users.map((user) => (
+                                    <label key={user.id} className="flex items-center gap-2 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            checked={visibleTo.includes(user.id)}
+                                            onChange={(event) => toggleUser(user.id, event.target.checked)}
+                                        />
+                                        {user.name}
+                                    </label>
+                                ))}
+                            </div>
+
+                            <p className="mt-2 text-xs text-bark">You will always see your own lists.</p>
+                        </fieldset>
+                    )}
+
+                    {error && <p className="error">{error}</p>}
+
+                    <button type="submit" className="btn btn-primary w-full">
+                        Create list
+                    </button>
+                </form>
+            </main>
+
+            <SiteFooter />
+        </div>
+    );
+}

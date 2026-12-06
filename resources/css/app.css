@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&family=IBM+Plex+Serif:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap');
 @import 'tailwindcss';
 
 @source '../js';
@@ -6,9 +7,96 @@
 @source not '../../storage';
 @source not '../../target';
 
+/* Neo-brutalist, earth tones: kraft-bag paper, umber ink, produce greens. */
 @theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-serif: 'IBM Plex Serif', ui-serif, Georgia, serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+    --color-kraft: #e4d6b8;
+    --color-paper: #f7f1e3;
+    --color-ink: #2b2118;
+    --color-bark: #6b5b45;
+    --color-moss: #4f5d2f;
+    --color-moss-dark: #3c4723;
+    --color-ochre: #c8962e;
+    --color-rust: #9a3b1f;
+
+    --shadow-hard: 4px 4px 0 0 var(--color-ink);
+    --shadow-hard-sm: 2px 2px 0 0 var(--color-ink);
+}
+
+@layer base {
+    body {
+        @apply bg-kraft font-sans text-ink;
+    }
+
+    h1,
+    h2,
+    h3 {
+        @apply font-serif font-semibold;
+    }
+
+    h4,
+    h5,
+    h6 {
+        @apply font-serif font-normal;
+    }
+
+    code,
+    kbd,
+    pre,
+    samp {
+        @apply font-mono font-normal;
+    }
+
+    :focus-visible {
+        @apply outline-3 outline-offset-2 outline-ochre;
+    }
+
+    input[type='checkbox'] {
+        @apply size-5 shrink-0 accent-moss;
+    }
+}
+
+@layer components {
+    .card {
+        @apply border-2 border-ink bg-paper shadow-hard;
+    }
+
+    .field {
+        @apply w-full border-2 border-ink bg-paper px-3 py-2 text-sm text-ink placeholder:text-bark/70 focus:bg-white focus:outline-none;
+    }
+
+    .label {
+        @apply mb-1 block text-sm font-semibold;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center border-2 border-ink px-4 py-3 text-sm font-bold shadow-hard-sm transition-[translate,box-shadow] duration-75 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply bg-moss text-paper hover:bg-moss-dark;
+    }
+
+    .btn-secondary {
+        @apply bg-paper text-ink hover:bg-white;
+    }
+
+    .btn-danger {
+        @apply bg-paper text-rust hover:bg-rust hover:text-paper;
+    }
+
+    .link {
+        @apply font-semibold text-bark underline-offset-4 hover:text-ink hover:underline;
+    }
+
+    .badge {
+        @apply border border-ink bg-ochre px-1.5 py-0.5 text-[11px] font-bold text-ink;
+    }
+
+    .error {
+        @apply text-sm font-semibold text-rust;
+    }
 }
