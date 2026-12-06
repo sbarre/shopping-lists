@@ -1,8 +1,10 @@
+mod api_keys;
 mod handle_inertia_requests;
 
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
+pub use api_keys::authenticate_api_key;
 pub use handle_inertia_requests::HandleInertiaRequests;
 
 #[middleware]

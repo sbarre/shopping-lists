@@ -216,9 +216,12 @@ the `name` prop; no page hard-codes it.
   case) with add, rename, and delete. Deleting confirms first and says what
   happens: items and lists keep existing and only lose that tag. A new group
   or store is offered on no list until it's chosen in a list's form.
+- Below them, an API key section: the user's key from `/api/me` (easy to
+  select whole) and a note that it's sent as `Authorization: Bearer <key>`
+  and must be kept secret.
 - Header: back to home, "Settings", and "Sign out" at the right — the only
   place to sign out.
-- Mirrors the groups/stores CRUD endpoints.
+- Mirrors the groups/stores CRUD endpoints and `GET /api/me`.
 
 ### 8. Activity — `/activity`
 

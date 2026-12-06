@@ -1,9 +1,9 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-#[model]
+#[model(hooks)]
 #[derive(Authenticatable)]
 pub struct User {
     pub id: i64,
@@ -14,8 +14,21 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// Authenticates API requests as this user via `Authorization: Bearer`.
+    #[default]
+    pub api_key: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+impl Hooks for User {
+    async fn creating(user: &mut Draft<Self>) -> laravel::Result<()> {
+        if user.get(User::api_key).is_none() {
+            user.set(User::api_key, laravel::str::random(40));
+        }
+
+        Ok(())
+    }
 }
 
 /// How users appear to each other: a name, never an email.

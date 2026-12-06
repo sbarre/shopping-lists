@@ -14,9 +14,22 @@ entries store them too but don't return them.
 | email | string | unique; login identifier |
 | email_verified_at | timestamp | set for operator-created users; unused by the app |
 | password | string | local credential, never returned by the API |
+| api_key | string | unique; generated when the user is created; returned only by `/api/me` |
 
 No roles. Every authenticated user has identical capabilities: they see and can
 edit every list visible to them.
+
+### API key
+
+Every user has an API key, so scripts and other clients can call the API as
+them without a session. A request sending `Authorization: Bearer <api_key>`
+is that user, with exactly the access they'd have when signed in.
+
+- A key is generated for each user when they're created; there's no way to
+  choose, rotate, or revoke one.
+- Keys are stored as-is, not hashed, so the user can see theirs again on the
+  Settings page at any time.
+- Only the owner sees their key: it's in `/api/me` and nowhere else.
 
 ## List
 
@@ -186,6 +199,7 @@ Named sets of catalogue items; see `recipes.md`.
 | Actor | Can do |
 | --- | --- |
 | Unauthenticated | log in, nothing else |
+| Holder of a user's API key | everything that user can do over `/api` |
 | Any authenticated user | view/edit shared lists and their entries, visible items, groups, stores |
 | Creator / member of a restricted list | additionally view/edit that list, its entries, and their items |
 | Operator (CLI only) | create/delete users, reset passwords |

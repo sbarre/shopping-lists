@@ -1,7 +1,8 @@
 # Routes
 
 The HTTP contract. All endpoints are JSON under `/api`; the web UI consumes
-the same endpoints (session cookie authentication throughout).
+the same endpoints (session cookie authentication), and other clients may
+authenticate with a user's API key instead (see below).
 
 Items, groups, and stores are always returned alphabetically by name,
 ignoring case ("apples" before "Bananas") — in their own endpoints, inside
@@ -14,13 +15,18 @@ newest first.
 | --- | --- | --- |
 | POST | `/api/login` | `{ email, password }` → `204` and session cookie; `422` on bad credentials or unknown account |
 | POST | `/api/logout` | Destroys the session → `204` |
-| GET | `/api/me` | Current user (`id`, `name`, `email`, timestamps; never the password) → `200`; `401` when unauthenticated |
+| GET | `/api/me` | Current user (`id`, `name`, `email`, `api_key`, timestamps; never the password) → `200`; `401` when unauthenticated |
 
 Login accepts email and password only — no remember-me. A successful login
 establishes the session cookie that authenticates every later `/api`
 request; logout destroys it. Household devices stay signed in: the session
 survives browser restarts and remains valid for roughly ten years of
 inactivity, though an explicit logout ends it immediately.
+
+Any `/api` request may instead authenticate with `Authorization: Bearer
+<api_key>` (see `models.md`). A request that sends a bearer token is
+authenticated by it alone: an unknown key → `401`, even alongside a valid
+session cookie. Without one, the session cookie applies as above.
 
 ## Users
 
@@ -133,7 +139,7 @@ The web UI is a thin Inertia client over the endpoints above:
 | DELETE | `/group-filter` | Forget the remembered group and redirect back |
 | GET | `/lists/{list}/edit` | Edit list form, pre-filled with name, sharing, `visibleTo` ids, and the list's group and store ids, with every group and store to choose from |
 | GET | `/activity` | The newest page of `/api/events` |
-| GET | `/settings` | Groups and stores, each alphabetically, for managing them |
+| GET | `/settings` | Groups and stores, each alphabetically, for managing them; the caller's API key comes from `/api/me` |
 | GET | `/login` | Login form; logged-in users are sent to `/` |
 | POST | `/login` | Authenticate → intended page, else `/`; bad credentials redirect back with an `email` error |
 | POST | `/logout` | End the session → redirect to `/login` |
@@ -151,6 +157,11 @@ the web routes above. A remembered store or group that no longer exists is
 ## Recipes
 
 Recipes, their API, and their pages are specified in `recipes.md`.
+
+## MCP
+
+`POST /api/mcp` is the MCP server agents connect to with an API key. Its
+protocol, tools, and errors are specified in `mcp_server.md`.
 
 ## Error contract
 

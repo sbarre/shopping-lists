@@ -17,8 +17,8 @@ the `laravel` console, not by the app's HTTP surface.
 
 ## Invariants
 
-- Every request that touches app data requires an authenticated session.
-  Unauthenticated API requests get `401`.
+- Every request that touches app data must be authenticated, by a session
+  or a user's API key. Unauthenticated API requests get `401`.
 - Lists are owned by a creator but shared with **all** users by default.
   A list may be restricted to a specific set of users; restriction is the
   exception, never the default. See `models.md` for access rules.
@@ -50,6 +50,7 @@ the `laravel` console, not by the app's HTTP surface.
 | [ui.md](ui.md) | Web UI screens and visual direction |
 | [recipes.md](recipes.md) | Named sets of items added to and taken off a list together |
 | [bulk_edit.md](bulk_edit.md) | Selecting several items on a list and editing their groups and stores at once |
+| [mcp_server.md](mcp_server.md) | The MCP server agents connect to with an API key, and its tools |
 
 ## User management (operator CLI)
 

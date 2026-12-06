@@ -3,7 +3,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::session::StartSession;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::{HandleInertiaRequests, authenticate_api_key, example_middleware};
 use crate::models::User;
 use crate::routes;
 
@@ -30,6 +30,7 @@ pub fn configure() -> ApplicationBuilder {
                 .api(|api| {
                     api.prepend(EncryptCookies::default());
                     api.append(StartSession);
+                    api.append(authenticate_api_key);
                 });
         })
 }
