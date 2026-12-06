@@ -2,7 +2,7 @@ use laravel::auth::Authenticated;
 use laravel::http::NoContent;
 use laravel::prelude::*;
 use laravel::validation::Validate;
-use laravel_mcp::{Input, Request, ToolResult};
+use laravel_mcp::{Input, Request, ToolResult, Validated};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -35,6 +35,17 @@ pub struct UpdateItemArgs {
     item: i64,
     #[serde(flatten)]
     input: UpdateItem,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+#[derive(JsonSchema)]
+pub struct AddItems {
+    /// The list's id.
+    pub list: i64,
+    /// The items to add, in order: 1 to 100.
+    #[validate(required, max_items(100))]
+    pub items: Vec<NewItem>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -84,4 +95,16 @@ pub async fn remove_item(request: Request, Input(args): Input<ItemOnList>) -> To
     let NoContent = items::destroy(caller(&request)?, list, item).await?;
 
     Ok(json!({ "ok": true }))
+}
+
+pub async fn add_items(request: Request, Validated(input): Validated<AddItems>) -> ToolResult<Value> {
+    let Authenticated(user) = caller(&request)?;
+    let list = find_list(input.list).await?;
+    let mut entries = Vec::with_capacity(input.items.len());
+
+    for item in &input.items {
+        entries.push(items::put_on_list(&user, &list, item).await?.0);
+    }
+
+    Ok(json!({ "items": entries }))
 }

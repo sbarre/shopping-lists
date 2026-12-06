@@ -274,3 +274,92 @@ async fn remove_item_keeps_the_catalogue_item(app: Application) -> laravel::Resu
 
     Ok(())
 }
+
+async fn entries_on(app: &Application, user: &User, list: &List) -> usize {
+    app.get(format!("/api/lists/{}/items", list.id))
+        .acting_as(user)
+        .await
+        .json()
+        .as_array()
+        .expect("entries")
+        .len()
+}
+
+#[laravel::test]
+async fn add_items_adds_each_in_order(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let list = weekly(&user).await?;
+
+    let added = app
+        .mcp("lists")
+        .acting_as(user.clone())
+        .call_tool(
+            "add_items",
+            json!({ "list": list.id, "items": [
+                { "name": "Milk" },
+                { "name": "Eggs", "quantity": 12 },
+                { "name": "milk" },
+            ] }),
+        )
+        .await;
+    added
+        .assert_success()
+        .assert_json_path("items.0.name", "Milk")
+        .assert_json_path("items.1.quantity", "12");
+    let items = added.json()["items"].as_array().expect("items").clone();
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[2]["id"], items[0]["id"]);
+    assert_eq!(entries_on(&app, &user, &list).await, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn one_invalid_item_adds_nothing(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let list = weekly(&user).await?;
+    let mcp = app.mcp("lists").acting_as(user.clone());
+
+    mcp.call_tool(
+        "add_items",
+        json!({ "list": list.id, "items": [{ "name": "Milk" }, { "name": "   " }] }),
+    )
+    .await
+    .assert_invalid("items.1.name");
+
+    mcp.call_tool("add_items", json!({ "list": list.id, "items": [] }))
+        .await
+        .assert_invalid("items");
+
+    let too_many: Vec<_> = (0..101).map(|n| json!({ "name": format!("Thing {n}") })).collect();
+    mcp.call_tool("add_items", json!({ "list": list.id, "items": too_many }))
+        .await
+        .assert_invalid("items");
+
+    assert_eq!(entries_on(&app, &user, &list).await, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn add_items_on_an_invisible_list_is_not_found(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let outsider = User::factory().create().await?;
+    let hidden = create!(List {
+        name: "Secret",
+        created_by: owner.id,
+        shared: false,
+    })
+    .await?;
+
+    let refused = app
+        .mcp("lists")
+        .acting_as(outsider)
+        .call_tool("add_items", json!({ "list": hidden.id, "items": [{ "name": "Milk" }] }))
+        .await;
+    refused.assert_error();
+    assert_eq!(refused.text(), "Not Found");
+    assert_eq!(Item::query().filter(Item::name.eq("Milk")).count().await?, 0);
+
+    Ok(())
+}

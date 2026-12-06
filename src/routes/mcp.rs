@@ -54,6 +54,10 @@ pub fn register(mcp: &mut Mcp) {
              never makes a duplicate. An item already on the list is marked to buy again. groups and stores only \
              apply to a new item.",
         ))
+        .tool(tool("add_items", items::add_items).description(
+            "Put several items on a list in one call, each exactly as add_item does, in order. If any item is \
+             invalid, nothing is added.",
+        ))
         .tool(tool("update_item", items::update_item).description(
             "Change an item on a list. quantity, purchased and notes are this list's own; name, groups and stores \
              belong to the item and change it on every list. purchased: true marks it bought; notes: null clears \
