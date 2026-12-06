@@ -2,7 +2,7 @@ use laravel::auth::Authenticate;
 use laravel_mcp::{Mcp, tool};
 
 use crate::http::middleware::ApiKeys;
-use crate::mcp::{KeyHolder, account, catalogue, items, lists, tags};
+use crate::mcp::{KeyHolder, account, catalogue, items, lists, recipes, tags};
 
 pub fn register(mcp: &mut Mcp) {
     mcp.server("lists")
@@ -112,6 +112,37 @@ pub fn register(mcp: &mut Mcp) {
             tool("delete_store", tags::delete_store)
                 .description("Delete a store. Items and lists keep existing and only lose it.")
                 .destructive(),
+        )
+        .tool(
+            tool("list_recipes", recipes::list_recipes)
+                .description("The recipes you can see, alphabetically, with their list and how many items they have.")
+                .read_only(),
+        )
+        .tool(
+            tool("get_recipe", recipes::get_recipe)
+                .description("A recipe with its list and items.")
+                .read_only(),
+        )
+        .tool(tool("create_recipe", recipes::create_recipe).description(
+            "A named set of items bought together, on one list. items are names, matched in the catalogue like \
+             add_item; new ones go on the list already bought.",
+        ))
+        .tool(
+            tool("update_recipe", recipes::update_recipe)
+                .description("Replace a recipe's name, description, list, and items."),
+        )
+        .tool(
+            tool("delete_recipe", recipes::delete_recipe)
+                .description("Delete a recipe. Its items stay on the list and in the catalogue.")
+                .destructive(),
+        )
+        .tool(
+            tool("add_recipe_to_list", recipes::add_recipe_to_list)
+                .description("Mark all the recipe's items to buy on its list."),
+        )
+        .tool(
+            tool("mark_recipe_bought", recipes::mark_recipe_bought)
+                .description("Mark the recipe's items bought on its list; nothing is taken off."),
         )
         .http("/api/mcp")
         .http_middleware(Authenticate::via::<ApiKeys>());

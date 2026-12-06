@@ -13,6 +13,7 @@ use crate::models::{Item, List, Recipe, User};
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct RecipeInput {
     #[validate(required, max_length(255))]
     pub name: String,
@@ -51,7 +52,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<RecipeInput>,
-) -> laravel::Result<Response> {
+) -> laravel::Result<Created<RecipeDetails>> {
     let list = chosen_list(&input, &user).await?;
     ensure_unique(&input.name, None).await?;
 
@@ -63,7 +64,7 @@ pub async fn store(
     .await?;
     save_items(&recipe, &list, &user, &input.items).await?;
 
-    Ok(Created(details(&recipe).await?).into_response())
+    Ok(Created(details(&recipe).await?))
 }
 
 pub async fn show(Authenticated(user): Authenticated<User>, recipe: Recipe) -> laravel::Result<Json<RecipeDetails>> {

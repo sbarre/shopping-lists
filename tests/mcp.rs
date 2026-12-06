@@ -206,3 +206,93 @@ async fn list_users_wraps_the_directory(app: Application) -> laravel::Result<()>
 
     Ok(())
 }
+
+const TOOLS: [&str; 30] = [
+    "add_item",
+    "add_items",
+    "add_recipe_to_list",
+    "create_group",
+    "create_list",
+    "create_recipe",
+    "create_store",
+    "delete_group",
+    "delete_list",
+    "delete_recipe",
+    "delete_store",
+    "get_activity",
+    "get_item_history",
+    "get_list",
+    "get_recipe",
+    "list_groups",
+    "list_items",
+    "list_lists",
+    "list_recipes",
+    "list_stores",
+    "list_users",
+    "mark_recipe_bought",
+    "remove_item",
+    "rename_group",
+    "rename_store",
+    "search_items",
+    "update_item",
+    "update_list",
+    "update_recipe",
+    "whoami",
+];
+
+#[laravel::test]
+async fn the_server_offers_exactly_the_specified_tools(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    let mut names = app.mcp("lists").acting_as(user.clone()).tools().await;
+    names.sort();
+    assert_eq!(names, TOOLS);
+
+    let listed = app
+        .post("/api/mcp")
+        .token(&user.api_key)
+        .json(rpc("tools/list", json!({})))
+        .header("accept", ACCEPT)
+        .await
+        .json();
+    let tools = listed["result"]["tools"].as_array().expect("tools");
+    let hinted = |hint: &str| -> Vec<&str> {
+        let mut names: Vec<&str> = tools
+            .iter()
+            .filter(|tool| tool["annotations"][hint] == true)
+            .map(|tool| tool["name"].as_str().expect("name"))
+            .collect();
+        names.sort();
+        names
+    };
+
+    assert_eq!(
+        hinted("readOnlyHint"),
+        [
+            "get_activity",
+            "get_item_history",
+            "get_list",
+            "get_recipe",
+            "list_groups",
+            "list_items",
+            "list_lists",
+            "list_recipes",
+            "list_stores",
+            "list_users",
+            "search_items",
+            "whoami",
+        ]
+    );
+    assert_eq!(
+        hinted("destructiveHint"),
+        [
+            "delete_group",
+            "delete_list",
+            "delete_recipe",
+            "delete_store",
+            "remove_item"
+        ]
+    );
+
+    Ok(())
+}

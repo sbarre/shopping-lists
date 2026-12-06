@@ -2,6 +2,7 @@ pub mod account;
 pub mod catalogue;
 pub mod items;
 pub mod lists;
+pub mod recipes;
 pub mod tags;
 
 use laravel::auth::Authenticated;
