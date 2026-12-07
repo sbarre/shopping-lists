@@ -211,7 +211,7 @@ export default function Edit({ recipe, lists }: Props) {
 
                     {error && <p className="error">{error}</p>}
 
-                    <button type="submit" disabled={busy} className="btn btn-primary w-full">
+                    <button type="submit" disabled={busy} className="btn btn-recipe w-full">
                         Save
                     </button>
 
@@ -237,7 +237,7 @@ export default function Edit({ recipe, lists }: Props) {
                     )}
 
                     {notice && (
-                        <p role="status" className="text-sm text-moss">
+                        <p role="status" className="text-sm text-clay">
                             {notice}
                         </p>
                     )}

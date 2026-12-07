@@ -98,7 +98,7 @@ export default function Home({ lists, recipes, name }: Props) {
                     </ul>
                 )}
 
-                <Link href="/recipes/new" className="btn btn-primary mt-6 w-full">
+                <Link href="/recipes/new" className="btn btn-recipe mt-6 w-full">
                     New recipe
                 </Link>
             </main>

@@ -12,7 +12,10 @@ exception is the store and group filters, per-device preferences (see
 - **Mobile-first.** One column, large tap targets, thumb-reachable primary
   actions. It will be used standing in a store, on a phone.
 - **Neo-brutalist, earth-toned.** Thick ink borders, hard offset shadows, no
-  rounded corners; kraft/umber/moss palette with readable contrast. IBM Plex
+  rounded corners; kraft/umber/moss palette with readable contrast. Lists'
+  accent is moss green; recipes' is terracotta (`clay`) — the "New recipe"
+  button, the recipe page's Save, and a chosen recipe filter. A chosen store
+  filter is a muted blue (`denim`). IBM Plex
   throughout: Serif for headings, Sans for text, Mono for code. Tokens and
   shared classes (`card`, `field`, `btn-*`, `badge`) live in `app.css`.
   Icons are Heroicons, always the 24px solid set
@@ -156,7 +159,8 @@ the `name` prop; no page hard-codes it.
   whose list is this one), headed "Any store" / "Any group" / "Any recipe",
   which clears it; the icon is labelled "Filter by <store|group|recipe>" and
   hidden when the list offers none. While one is chosen its icon is filled
-  ochre, and a button floats just above the nav bar showing its name — cut
+  ochre (denim for a store, terracotta for a recipe, as is its floating
+  button), and a button floats just above the nav bar showing its name — cut
   to its first 10 characters with "…" when longer — and "×"; clicking it
   clears that filter. With several chosen, their buttons sit in one centred
   row in the nav bar's order; in select mode, "Edit N items" floats above

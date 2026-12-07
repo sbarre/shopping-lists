@@ -7,7 +7,7 @@
 @source not '../../storage';
 @source not '../../target';
 
-/* Neo-brutalist, earth tones: kraft-bag paper, umber ink, produce greens. */
+/* Neo-brutalist, earth tones: kraft-bag paper, umber ink, produce greens for lists, terracotta for recipes, denim for stores. */
 @theme {
     --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
     --font-serif: 'IBM Plex Serif', ui-serif, Georgia, serif;
@@ -22,6 +22,9 @@
     --color-sprout: #dfe8c6;
     --color-ochre: #c8962e;
     --color-rust: #9a3b1f;
+    --color-clay: #84462b;
+    --color-clay-dark: #66341f;
+    --color-denim: #425b6e;
 
     --shadow-hard: 4px 4px 0 0 var(--color-ink);
     --shadow-hard-sm: 2px 2px 0 0 var(--color-ink);
@@ -90,6 +93,10 @@
 
     .btn-primary {
         @apply bg-moss text-paper hover:bg-moss-dark;
+    }
+
+    .btn-recipe {
+        @apply bg-clay text-paper hover:bg-clay-dark;
     }
 
     .btn-secondary {
