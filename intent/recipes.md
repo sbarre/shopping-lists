@@ -29,7 +29,8 @@ mark them all bought again.
   recipe is a `404`, like an invisible list.
 - Deleting the recipe's list leaves the recipe, with no list, until someone
   picks another. The recipe keeps its link to the deleted list, so
-  restoring that list would reconnect it. Deleting a recipe never touches its items or any list.
+  restoring that list would reconnect it. Deleting a recipe never touches its items or any list; it keeps them for a
+  later restore (`models.md` § Deleting), and its name is free to use again.
 - Items are never deleted through recipes; taking one out of a recipe leaves
   it in the catalogue.
 

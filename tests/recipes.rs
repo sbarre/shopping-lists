@@ -305,6 +305,38 @@ async fn deleting_a_recipe_leaves_its_items_on_the_list(app: Application) -> lar
         .await
         .assert_not_found();
     assert_eq!(entries(&app, &user, weekly).await, owned(&[("Flour", true)]));
+    assert!(names_of(&app.get("/api/recipes").acting_as(&user).await.json()).is_empty());
+    app.get(format!("/lists/{weekly}"))
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .missing("recipes.0");
+    app.get(format!("/api/lists/{weekly}/items?recipe={recipe}"))
+        .acting_as(&user)
+        .await
+        .assert_invalid(&["recipe"]);
+
+    // Only marked deleted, its items kept, so it can be restored.
+    app.assert_database_has("recipes", json!({ "id": recipe, "status": -1 }))
+        .await;
+    app.assert_database_has("item_recipe", json!({ "recipe_id": recipe }))
+        .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_deleted_recipes_name_can_be_used_again(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let weekly = new_list(&app, &user, json!({ "name": "Weekly" })).await;
+    let recipe = new_recipe(&app, &user, json!({ "name": "Pancakes", "list": weekly })).await;
+
+    app.delete(format!("/api/recipes/{recipe}"))
+        .acting_as(&user)
+        .await
+        .assert_no_content();
+
+    new_recipe(&app, &user, json!({ "name": "pancakes", "list": weekly })).await;
 
     Ok(())
 }

@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::http::handlers::activity::Named;
 use crate::http::handlers::items;
-use crate::models::{Item, List, Recipe, User};
+use crate::models::{Item, List, Recipe, User, status};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -102,10 +102,13 @@ pub async fn update(
     Ok(Json(details(&recipe).await?))
 }
 
-pub async fn destroy(Authenticated(user): Authenticated<User>, recipe: Recipe) -> laravel::Result<NoContent> {
+pub async fn destroy(Authenticated(user): Authenticated<User>, mut recipe: Recipe) -> laravel::Result<NoContent> {
     ensure_visible(&recipe, &user).await?;
 
-    recipe.delete().await?;
+    update!(recipe {
+        status: status::DELETED
+    })
+    .await?;
 
     Ok(NoContent)
 }
@@ -133,6 +136,7 @@ pub async fn visible(user: &User) -> laravel::Result<Vec<RecipeSummary>> {
     let mut summaries = Vec::new();
 
     for recipe in Recipe::query()
+        .filter(Recipe::active())
         .with_count(Recipe::items)
         .order_by(db::raw!("lower(name)"))
         .get()
@@ -162,7 +166,7 @@ pub async fn visible(user: &User) -> laravel::Result<Vec<RecipeSummary>> {
 /// The list's own recipes, alphabetically ignoring case, to filter it by.
 pub async fn on_list(list: &List) -> laravel::Result<Vec<RecipeFilter>> {
     let recipes = Recipe::query()
-        .filter(Recipe::list_id.eq(list.id))
+        .filter(Recipe::list_id.eq(list.id) & Recipe::active())
         .with(Recipe::items)
         .order_by(db::raw!("lower(name)"))
         .get()
@@ -209,6 +213,7 @@ async fn chosen_list(input: &RecipeInput, user: &User) -> laravel::Result<List> 
 async fn ensure_unique(name: &str, except: Option<i64>) -> laravel::Result<()> {
     let same = Recipe::query()
         .filter(db::raw!("lower(name) = lower({name})"))
+        .filter(Recipe::active())
         .first()
         .await?;
 
