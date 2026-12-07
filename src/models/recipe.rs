@@ -10,6 +10,7 @@ pub struct Recipe {
     pub id: i64,
     pub name: String,
     pub description: Option<String>,
+    pub source_url: Option<String>,
     pub list_id: Option<i64>,
     #[serde(skip)]
     #[default]

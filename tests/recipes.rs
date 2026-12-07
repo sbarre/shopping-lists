@@ -461,3 +461,36 @@ async fn a_lists_items_can_be_filtered_by_a_visible_recipe(app: Application) -> 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_recipe_can_keep_its_source_url(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let weekly = new_list(&app, &user, json!({ "name": "Weekly" })).await;
+    let url = "https://example.com/pancakes";
+    let recipe = new_recipe(
+        &app,
+        &user,
+        json!({ "name": "Pancakes", "list": weekly, "source_url": url }),
+    )
+    .await;
+
+    let shown = app.get(format!("/api/recipes/{recipe}")).acting_as(&user).await;
+    assert_eq!(shown.json()["source_url"], url);
+
+    // Only web links, so the page never links to a script.
+    app.put(format!("/api/recipes/{recipe}"))
+        .acting_as(&user)
+        .json(json!({ "name": "Pancakes", "list": weekly, "source_url": "javascript:alert(1)" }))
+        .await
+        .assert_invalid(&["source_url"]);
+
+    let cleared = app
+        .put(format!("/api/recipes/{recipe}"))
+        .acting_as(&user)
+        .json(json!({ "name": "Pancakes", "list": weekly, "source_url": "" }))
+        .await;
+    cleared.assert_ok();
+    assert_eq!(cleared.json()["source_url"], serde_json::Value::Null);
+
+    Ok(())
+}

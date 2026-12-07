@@ -29,6 +29,7 @@ const pancakes = {
     id: 7,
     name: 'Pancakes',
     description: null,
+    source_url: null,
     list: lists[0],
     items: [item(10, 'Eggs'), item(11, 'Flour')],
 };
@@ -73,6 +74,7 @@ describe('the new recipe page', () => {
 
         await user.type(screen.getByLabelText('Name'), 'Pancakes');
         await user.type(screen.getByLabelText('Description'), 'Sunday mornings');
+        await user.type(screen.getByLabelText('Source URL'), 'https://example.com/pancakes');
         await user.selectOptions(screen.getByLabelText('List'), 'Weekly');
 
         const add = screen.getByRole('combobox', { name: 'Item name' });
@@ -95,7 +97,13 @@ describe('the new recipe page', () => {
             [
                 '/api/recipes',
                 'POST',
-                { name: 'Pancakes', description: 'Sunday mornings', list: 1, items: ['Eggs', 'Flour'] },
+                {
+                    name: 'Pancakes',
+                    description: 'Sunday mornings',
+                    source_url: 'https://example.com/pancakes',
+                    list: 1,
+                    items: ['Eggs', 'Flour'],
+                },
             ],
         ]);
         expect(visit).toHaveBeenCalledWith('/recipes/9');
@@ -134,6 +142,23 @@ describe('the new recipe page', () => {
 });
 
 describe('an existing recipe', () => {
+    it('links to its source URL beside the field, only for web links', async () => {
+        const user = userEvent.setup();
+        render(<Edit recipe={{ ...pancakes, source_url: 'https://example.com/pancakes' }} lists={lists} />);
+
+        const link = screen.getByRole('link', { name: 'Open source URL' });
+        expect(link.getAttribute('href')).toBe('https://example.com/pancakes');
+        expect(link.getAttribute('target')).toBe('_blank');
+
+        const field = screen.getByLabelText('Source URL');
+        await user.clear(field);
+        await user.type(field, 'javascript:alert(1)');
+        expect(screen.queryByRole('link', { name: 'Open source URL' })).toBeNull();
+
+        await user.clear(field);
+        expect(screen.queryByRole('link', { name: 'Open source URL' })).toBeNull();
+    });
+
     it('only acts on its list once the draft is saved', async () => {
         const fetch = stubApi([], { status: 200, body: { ...pancakes, items: [item(10, 'Eggs')] } });
         const user = userEvent.setup();
@@ -156,7 +181,11 @@ describe('an existing recipe', () => {
         await screen.findByText('Marked 1 item bought on Weekly');
 
         expect(sent(fetch)).toEqual([
-            ['/api/recipes/7', 'PUT', { name: 'Pancakes', description: null, list: 1, items: ['Eggs'] }],
+            [
+                '/api/recipes/7',
+                'PUT',
+                { name: 'Pancakes', description: null, source_url: null, list: 1, items: ['Eggs'] },
+            ],
             ['/api/recipes/7/to-buy', 'POST', {}],
             ['/api/recipes/7/to-buy', 'DELETE', {}],
         ]);

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { XMarkIcon } from '@heroicons/react/24/solid';
+import { LinkIcon, XMarkIcon } from '@heroicons/react/24/solid';
 
 import { api, errorMessage } from '../../api';
 import ItemNameInput from '../../components/ItemNameInput';
@@ -15,6 +15,7 @@ interface Recipe {
     id: number;
     name: string;
     description: string | null;
+    source_url: string | null;
     list: Named | null;
     items: Named[];
 }
@@ -36,6 +37,17 @@ function byName(a: DraftItem, b: DraftItem) {
     return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 }
 
+/** The URL to link to, when it's a web link: never a `javascript:` or other scheme. */
+function webLink(text: string) {
+    try {
+        const url = new URL(text.trim());
+
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
 function itemsCount(count: number) {
     return `${count} ${count === 1 ? 'item' : 'items'}`;
 }
@@ -45,6 +57,7 @@ export default function Edit({ recipe, lists }: Props) {
     const [saved, setSaved] = useState(recipe);
     const [name, setName] = useState(recipe?.name ?? '');
     const [description, setDescription] = useState(recipe?.description ?? '');
+    const [sourceUrl, setSourceUrl] = useState(recipe?.source_url ?? '');
     const [listId, setListId] = useState(recipe?.list?.id ?? null);
     const [items, setItems] = useState<DraftItem[]>(recipe?.items ?? []);
     const [adding, setAdding] = useState('');
@@ -56,6 +69,7 @@ export default function Edit({ recipe, lists }: Props) {
     const body = {
         name,
         description: description.trim() === '' ? null : description,
+        source_url: sourceUrl.trim() === '' ? null : sourceUrl.trim(),
         list: listId,
         items: items.map((item) => item.name),
     };
@@ -65,6 +79,7 @@ export default function Edit({ recipe, lists }: Props) {
             JSON.stringify({
                 name: saved.name,
                 description: saved.description,
+                source_url: saved.source_url,
                 list: saved.list?.id ?? null,
                 items: saved.items.map((item) => item.name),
             });
@@ -186,6 +201,35 @@ export default function Edit({ recipe, lists }: Props) {
                             onChange={(event) => setDescription(event.target.value)}
                             className="field"
                         />
+                    </div>
+
+                    <div>
+                        <label htmlFor="source_url" className="label">
+                            Source URL
+                        </label>
+                        <div className="flex gap-2">
+                            <input
+                                id="source_url"
+                                type="url"
+                                inputMode="url"
+                                autoComplete="off"
+                                value={sourceUrl}
+                                onChange={(event) => setSourceUrl(event.target.value)}
+                                placeholder="https://"
+                                className="field min-w-0 flex-1"
+                            />
+                            {webLink(sourceUrl) && (
+                                <a
+                                    href={webLink(sourceUrl)!}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label="Open source URL"
+                                    className="btn btn-recipe shrink-0 px-3 py-0"
+                                >
+                                    <LinkIcon aria-hidden className="size-5" />
+                                </a>
+                            )}
+                        </div>
                     </div>
 
                     <div>

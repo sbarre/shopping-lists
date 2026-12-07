@@ -19,6 +19,9 @@ pub struct RecipeInput {
     pub name: String,
     #[validate(max_length(1000))]
     pub description: Option<String>,
+    /// Where the recipe came from, for reference: an `http` or `https` URL.
+    #[validate(url, max_length(2048))]
+    pub source_url: Option<String>,
     #[validate(required, exists(List::id))]
     pub list: i64,
     #[serde(default)]
@@ -49,6 +52,7 @@ pub struct RecipeDetails {
     pub id: i64,
     pub name: String,
     pub description: Option<String>,
+    pub source_url: Option<String>,
     pub list: Option<Named>,
     pub items: Vec<Item>,
 }
@@ -67,6 +71,7 @@ pub async fn store(
     let recipe = create!(Recipe {
         name: input.name.as_str(),
         description: input.description.clone(),
+        source_url: input.source_url.clone(),
         list_id: Some(list.id),
     })
     .await?;
@@ -94,6 +99,7 @@ pub async fn update(
     update!(recipe {
         name: input.name.as_str(),
         description: input.description.clone(),
+        source_url: input.source_url.clone(),
         list_id: Some(list.id),
     })
     .await?;
@@ -261,6 +267,7 @@ async fn details(recipe: &Recipe) -> laravel::Result<RecipeDetails> {
         id: recipe.id,
         name: recipe.name.clone(),
         description: recipe.description.clone(),
+        source_url: recipe.source_url.clone(),
         list,
         items,
     })

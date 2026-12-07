@@ -152,8 +152,8 @@ the semantics in `models.md`.
 | --- | --- | --- |
 | `list_recipes` | `GET /api/recipes` | — |
 | `get_recipe` | `GET /api/recipes/{recipe}` | `recipe` |
-| `create_recipe` | `POST /api/recipes` | `name`, `description?`, `list`, `items` |
-| `update_recipe` | `PUT /api/recipes/{recipe}` | `recipe`, `name`, `description?`, `list`, `items` (replaces all of it) |
+| `create_recipe` | `POST /api/recipes` | `name`, `description?`, `source_url?`, `list`, `items` |
+| `update_recipe` | `PUT /api/recipes/{recipe}` | `recipe`, `name`, `description?`, `source_url?`, `list`, `items` (replaces all of it) |
 | `delete_recipe` | `DELETE /api/recipes/{recipe}` | `recipe` |
 | `add_recipe_to_list` | `POST /api/recipes/{recipe}/to-buy` | `recipe` |
 | `mark_recipe_bought` | `DELETE /api/recipes/{recipe}/to-buy` | `recipe` |

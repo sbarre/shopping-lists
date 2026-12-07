@@ -13,6 +13,7 @@ mark them all bought again.
 | id | integer | |
 | name | string | required; at most 255 characters; unique ignoring case |
 | description | text or `null` | free text, at most 1000 characters; blank is `null` |
+| source_url | URL or `null` | where the recipe came from, for reference; optional, an `http` or `https` URL of at most 2048 characters (anything else is `422`); blank is `null` |
 | list | list or `null` | the list its items go on; required when saving, and must be a list the user can see. `null` only once that list is deleted |
 | items | set of items | many-to-many with the catalogue (`models.md`); may be empty |
 
@@ -39,9 +40,9 @@ mark them all bought again.
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/api/recipes` | Visible recipes, alphabetically ignoring case, each with its `list` `{ id, name }` (or `null`) and `items_count` (`200`) |
-| POST | `/api/recipes` | `{ name, description?, list, items }` → `201` with the recipe |
+| POST | `/api/recipes` | `{ name, description?, source_url?, list, items }` → `201` with the recipe |
 | GET | `/api/recipes/{recipe}` | The recipe with its items, alphabetically (`200`) |
-| PUT | `/api/recipes/{recipe}` | `{ name, description?, list, items }` replaces all of it → `200` |
+| PUT | `/api/recipes/{recipe}` | `{ name, description?, source_url?, list, items }` replaces all of it → `200` |
 | DELETE | `/api/recipes/{recipe}` | Deletes the recipe → `204` |
 | POST | `/api/recipes/{recipe}/to-buy` | Marks the recipe's items to buy on its list → `200` with the list's entries |
 | DELETE | `/api/recipes/{recipe}/to-buy` | Marks the recipe's items bought on its list → `200` with the list's entries |
@@ -50,7 +51,7 @@ mark them all bought again.
   ignoring case and surrounding whitespace, or created there (with no groups
   or stores) when new — the same lookup as adding to a list (`routes.md`).
   Names that match the same item count once.
-- A recipe is returned as `{ id, name, description, list, items }`, each
+- A recipe is returned as `{ id, name, description, source_url, list, items }`, each
   item `{ id, name, groups, stores }`.
 - Saving (`POST`/`PUT`) puts the items not yet on the list onto it as
   bought, as above.
@@ -84,7 +85,9 @@ a row opens the recipe page.
 
 One screen creates and edits a recipe. Top to bottom:
 
-1. Name, then a three-line description.
+1. Name, then a three-line description, then the source URL. While the URL
+   field holds an `http`/`https` URL, a link-icon button on its right
+   (labelled "Open source URL") opens it in a new tab.
 2. The list: a dropdown of the lists the user can see ("Choose a list" to
    start, or while the recipe has none).
 3. "Save" (and, editing, the list actions below).
