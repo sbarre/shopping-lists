@@ -193,3 +193,29 @@ async fn the_user_directory_lists_everyone_by_name_without_emails(app: Applicati
 
     Ok(())
 }
+
+#[laravel::test]
+async fn saving_a_list_keeps_its_deleted_members(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let member = User::factory().create().await?;
+    let list = new_list(
+        &app,
+        &owner,
+        json!({ "name": "Secret snacks", "shared": false, "visible_to": [member.id] }),
+    )
+    .await;
+
+    delete_user(&app, &member).await;
+
+    // The edit form only knows active members, so it sends none.
+    app.patch(format!("/api/lists/{list}"))
+        .acting_as(&owner)
+        .json(json!({ "name": "Snacks", "shared": false, "visible_to": [] }))
+        .await
+        .assert_ok();
+
+    app.assert_database_has("list_user", json!({ "list_id": list, "user_id": member.id }))
+        .await;
+
+    Ok(())
+}

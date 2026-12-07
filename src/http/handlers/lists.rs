@@ -226,7 +226,15 @@ pub async fn update(
     update!(list { ..&input }).await?;
 
     if let Some(visible_to) = input.visible_to.present() {
-        list.visible_to().sync(visible_to).await?;
+        // Deleted members aren't shown to edit, so keep them for a restore.
+        let mut ids: Vec<i64> = list
+            .visible_to()
+            .query()
+            .filter(Person::status.eq(status::DELETED))
+            .pluck(Person::id)
+            .await?;
+        ids.extend(visible_to);
+        list.visible_to().sync(&ids).await?;
     }
 
     if let Some(groups) = input.groups.present() {
