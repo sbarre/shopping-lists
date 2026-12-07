@@ -5,6 +5,17 @@ The data contract. Attribute lists define storage and the API wire format
 and lists also carry `created_at` / `updated_at` timestamps; items and list
 entries store them too but don't return them.
 
+## Deleting
+
+Users, lists, and recipes are never removed from the database. Deleting one
+marks it deleted (a stored `status`: `10` active, `-1` deleted, never
+returned by the API) and keeps every relation it had — entries, members,
+groups and stores, recipe items — so it can be restored later. From then on
+it behaves exactly as if it didn't exist: `404` wherever it's addressed, and
+absent from every listing, search, filter, and MCP result. Uniqueness (user
+emails, recipe names) counts only rows that aren't deleted, so a deleted
+one's name or email is free to use again.
+
 ## User
 
 | Field | Type | Notes |

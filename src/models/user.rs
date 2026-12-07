@@ -1,7 +1,10 @@
 use laravel::auth::{Authenticatable, RememberToken};
+use laravel::db::Condition;
 use laravel::hash::PasswordHash;
 use laravel::model::{Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+
+use crate::models::status;
 
 #[model(hooks)]
 #[derive(Authenticatable)]
@@ -17,8 +20,18 @@ pub struct User {
     /// Authenticates API requests as this user via `Authorization: Bearer`.
     #[default]
     pub api_key: String,
+    #[serde(skip)]
+    #[default]
+    pub status: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+impl User {
+    /// Not deleted.
+    pub fn active() -> Condition {
+        User::status.eq(status::ACTIVE)
+    }
 }
 
 impl Hooks for User {
@@ -36,6 +49,16 @@ impl Hooks for User {
 pub struct Person {
     pub id: i64,
     pub name: String,
+    #[serde(skip)]
+    #[default]
+    pub status: i32,
+}
+
+impl Person {
+    /// Not deleted.
+    pub fn active() -> Condition {
+        Person::status.eq(status::ACTIVE)
+    }
 }
 
 #[factory(User)]

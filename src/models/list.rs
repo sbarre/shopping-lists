@@ -1,7 +1,8 @@
+use laravel::db::Condition;
 use laravel::model::{BelongsToMany, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Group, Item, ListEntry, Person, Store, User};
+use crate::models::{Group, Item, ListEntry, Person, Store, User, status};
 
 #[model]
 pub struct List {
@@ -10,6 +11,9 @@ pub struct List {
     pub name: String,
     #[default]
     pub shared: bool,
+    #[serde(skip)]
+    #[default]
+    pub status: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -24,6 +28,11 @@ pub struct List {
 }
 
 impl List {
+    /// Not deleted.
+    pub fn active() -> Condition {
+        List::status.eq(status::ACTIVE)
+    }
+
     /// Every list the user can see, newest first.
     pub async fn visible(user: &User) -> laravel::Result<Vec<List>> {
         let mut visible = Vec::new();

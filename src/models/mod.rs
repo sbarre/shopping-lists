@@ -13,3 +13,9 @@ pub use list::List;
 pub use recipe::Recipe;
 pub use store::Store;
 pub use user::{Person, User, UserFactory};
+
+/// `status` on users, lists, and recipes: deleting only marks a row, so it can be restored.
+pub mod status {
+    pub const ACTIVE: i32 = 10;
+    pub const DELETED: i32 = -1;
+}
