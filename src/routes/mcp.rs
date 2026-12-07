@@ -45,7 +45,7 @@ pub fn register(mcp: &mut Mcp) {
             tool("list_items", items::list_items)
                 .description(
                     "A list's items, alphabetically. store and group filters also return items with no store or \
-                     group, which can be bought anywhere.",
+                     group, which can be bought anywhere. recipe keeps only that recipe's items.",
                 )
                 .read_only(),
         )

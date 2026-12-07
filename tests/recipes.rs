@@ -383,3 +383,42 @@ async fn the_list_page_offers_its_recipes_to_filter_by(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_lists_items_can_be_filtered_by_a_visible_recipe(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let owner = User::factory().create().await?;
+    let weekly = new_list(&app, &user, json!({ "name": "Weekly" })).await;
+    add(&app, &user, weekly, "Flour").await;
+    add(&app, &user, weekly, "Eggs").await;
+    add(&app, &user, weekly, "Milk").await;
+    let pancakes = new_recipe(
+        &app,
+        &user,
+        json!({ "name": "Pancakes", "list": weekly, "items": ["Flour", "Eggs", "Sugar"] }),
+    )
+    .await;
+    let secret = new_list(&app, &owner, json!({ "name": "Secret", "shared": false })).await;
+    let cake = new_recipe(
+        &app,
+        &owner,
+        json!({ "name": "Cake", "list": secret, "items": ["Milk"] }),
+    )
+    .await;
+
+    // Sugar went on the list bought, so "to buy" leaves it out.
+    let response = app
+        .get(format!("/api/lists/{weekly}/items?recipe={pancakes}&purchased=false"))
+        .acting_as(&user)
+        .await;
+    response.assert_ok();
+    assert_eq!(names_of(&response.json()), ["Eggs".to_string(), "Flour".to_string()]);
+
+    // A recipe the user can't see is refused, not ignored, so it never reads as the whole list.
+    app.get(format!("/api/lists/{weekly}/items?recipe={cake}"))
+        .acting_as(&user)
+        .await
+        .assert_invalid(&["recipe"]);
+
+    Ok(())
+}

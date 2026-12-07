@@ -108,7 +108,7 @@ doesn't end up in an agent's transcript.
 
 | Tool | Mirrors | Input |
 | --- | --- | --- |
-| `list_items` | `GET /api/lists/{list}/items` | `list`, `store?`, `group?`, `purchased?` |
+| `list_items` | `GET /api/lists/{list}/items` | `list`, `store?`, `group?`, `purchased?`, `recipe?` |
 | `add_item` | `POST /api/lists/{list}/items` | `list`, `name`, `quantity?`, `groups?`, `stores?` |
 | `add_items` | `POST /api/lists/{list}/items`, once per item | `list`, `items`: an array of `{ name, quantity?, groups?, stores? }` |
 | `update_item` | `PATCH /api/lists/{list}/items/{item}` | `list`, `item`, `name?`, `quantity?`, `purchased?`, `notes?`, `groups?`, `stores?` |

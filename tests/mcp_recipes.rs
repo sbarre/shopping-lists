@@ -67,6 +67,16 @@ async fn recipe_tools_mirror_the_recipes_api(app: Application) -> laravel::Resul
     updated.assert_success().assert_json_path("name", "Crêpes");
     assert_eq!(updated.json()["items"].as_array().expect("items").len(), 1);
 
+    let in_recipe = mcp
+        .call_tool("list_items", json!({ "list": list.id, "recipe": recipe }))
+        .await;
+    in_recipe.assert_success();
+    assert_eq!(entries(&in_recipe.json()), [("Flour".to_owned(), true)]);
+
+    mcp.call_tool("list_items", json!({ "list": list.id, "recipe": 999_999 }))
+        .await
+        .assert_invalid("recipe");
+
     mcp.call_tool("get_recipe", json!({ "recipe": recipe }))
         .await
         .assert_success()

@@ -60,6 +60,8 @@ mark them all bought again.
   as `PATCH /api/lists/{list}/items/{item}` with `purchased: true` does;
   items already bought, or no longer on the list, are left alone. Nothing is
   taken off the list.
+- `GET /api/lists/{list}/items?recipe={recipe}` lists only the recipe's
+  items on that list (`routes.md`).
 - Each item a save or either action changes is audited as if done one at a
   time, through the recipe's list (`models.md`).
 - A recipe with no list → `422` on `list` for either; unknown or invisible

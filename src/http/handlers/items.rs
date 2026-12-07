@@ -10,7 +10,7 @@ use laravel::validation::{Field, RuleError, Sometimes, ValidationRule, invalid};
 use serde_json::json;
 
 use crate::http::handlers::activity::Named;
-use crate::models::{Entry, Group, Item, ItemEvent, List, ListEntry, Person, Store, User};
+use crate::models::{Entry, Group, Item, ItemEvent, List, ListEntry, Person, Recipe, Store, User};
 
 /// Quantity must be strictly greater than zero.
 pub struct PositiveQuantity;
@@ -81,6 +81,9 @@ pub struct ItemFilters {
     #[validate(exists(Group::id))]
     pub group: Option<i64>,
     pub purchased: Option<bool>,
+    /// Only the items in this recipe.
+    #[validate(exists(Recipe::id))]
+    pub recipe: Option<i64>,
 }
 
 pub async fn index(
@@ -92,11 +95,16 @@ pub async fn index(
 
     let offered_groups = list.groups().query().pluck(Group::id).await?;
     let offered_stores = list.stores().query().pluck(Store::id).await?;
+    let in_recipe = match filters.recipe {
+        Some(id) => Some(recipe_items(id, &user).await?),
+        None => None,
+    };
 
     let entries = on_list(&list)
         .await?
         .into_iter()
         .filter(|entry| filters.purchased.is_none_or(|purchased| entry.purchased == purchased))
+        .filter(|entry| in_recipe.as_ref().is_none_or(|ids| ids.contains(&entry.id)))
         .filter(|entry| {
             passes(
                 &entry.stores.iter().map(|store| store.id).collect::<Vec<_>>(),
@@ -416,6 +424,17 @@ async fn entry(list: &List, item_id: i64) -> laravel::Result<Joined<Item, ListEn
         Some(entry) => Ok(entry),
         None => laravel::abort!(404),
     }
+}
+
+/// The ids of a recipe's items; one the user can't see is as good as missing.
+async fn recipe_items(id: i64, user: &User) -> laravel::Result<Vec<i64>> {
+    let recipe = Recipe::find_or_fail(id).await?;
+
+    if !recipe.is_visible_to(user).await? {
+        invalid!(recipe => "The selected recipe is invalid.");
+    }
+
+    recipe.items().query().pluck(Item::id).await
 }
 
 /// Whether tags pass a group or store filter: `wanted` is among them, or none

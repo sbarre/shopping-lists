@@ -121,8 +121,11 @@ Accessible to any authenticated user.
 ## Item listing & filters
 
 `GET /api/lists/{list}/items` accepts optional query filters per
-`models.md` (filter semantics): `store`, `group`, `purchased`. All filters are
-conjunctive; the store/group filters pass through items with no association.
+`models.md` (filter semantics): `store`, `group`, `purchased`, `recipe`. All
+filters are conjunctive; the store/group filters pass through items with no
+association. A filter value that doesn't decode or names no such record is
+dropped, as if it weren't given; a recipe the user can't see is a `422` on
+`recipe`.
 
 ## Web pages
 

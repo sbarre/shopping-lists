@@ -186,6 +186,8 @@ concerned (and likewise for groups), matching what its row shows. Search
 - **Group filter (`group = Y`)**: same rule — items with group `Y` or no
   groups match; items whose groups exclude `Y` and aren't empty are hidden.
 - **Purchased filter (`purchased = true|false`)**: exact match on the flag.
+- **Recipe filter (`recipe = R`)**: only the items in recipe `R`
+  (`recipes.md`), whatever list the recipe is on.
 
 Combining filters, e.g. `store = X&group = Y`: item must (store X or null)
 **and** (group Y or null).
