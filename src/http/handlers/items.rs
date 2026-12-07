@@ -273,7 +273,11 @@ pub async fn search(
 ) -> laravel::Result<Json<Vec<Item>>> {
     let visible_lists: Vec<i64> = List::visible(&user).await?.iter().map(|list| list.id).collect();
 
-    let mut query = Item::query().with((Item::groups, Item::stores, Item::lists));
+    let mut query = Item::query().with((
+        Item::groups,
+        Item::stores,
+        Item::lists.query(|lists| lists.filter(List::active())),
+    ));
 
     if let Some(text) = filters.q.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
         query = query.filter(Item::name.contains(text));

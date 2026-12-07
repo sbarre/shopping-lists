@@ -1,4 +1,4 @@
-use app::models::{Item, ItemEvent, List, Store, User};
+use app::models::{Item, ItemEvent, List, Store, User, status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_mcp::testing::InteractsWithMcp;
@@ -42,7 +42,7 @@ async fn list_tools_mirror_the_lists_api(app: Application) -> laravel::Result<()
         .await
         .assert_success()
         .assert_json_path("ok", true);
-    assert!(List::find(list).await?.is_none());
+    assert_eq!(List::find(list).await?.expect("kept").status, status::DELETED);
 
     Ok(())
 }

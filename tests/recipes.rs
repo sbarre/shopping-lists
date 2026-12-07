@@ -182,6 +182,13 @@ async fn recipes_follow_their_lists_visibility(app: Application) -> laravel::Res
         .await
         .assert_no_content();
 
+    assert_eq!(
+        names_of(&app.get("/api/recipes").acting_as(&outsider).await.json()),
+        ["Cake"]
+    );
+    app.assert_database_has("recipes", json!({ "id": recipe, "list_id": secret }))
+        .await;
+
     let orphan = app.get(format!("/api/recipes/{recipe}")).acting_as(&outsider).await;
     orphan.assert_ok();
     assert_eq!(orphan.json()["list"], serde_json::Value::Null);

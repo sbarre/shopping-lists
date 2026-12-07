@@ -28,7 +28,8 @@ mark them all bought again.
   can see its list, and to everyone while it has no list. An invisible
   recipe is a `404`, like an invisible list.
 - Deleting the recipe's list leaves the recipe, with no list, until someone
-  picks another. Deleting a recipe never touches its items or any list.
+  picks another. The recipe keeps its link to the deleted list, so
+  restoring that list would reconnect it. Deleting a recipe never touches its items or any list.
 - Items are never deleted through recipes; taking one out of a recipe leaves
   it in the catalogue.
 

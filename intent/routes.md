@@ -45,7 +45,7 @@ Users are created and removed only via the CLI (see `README.md`).
 | POST | `/api/lists` | `{ name, shared?, visible_to?, groups?, stores? }` → `201` with the created list |
 | GET | `/api/lists/{list}` | One list with its entries as `items`, alphabetically (`200`); `404` if invisible or missing |
 | PATCH | `/api/lists/{list}` | `{ name?, shared?, visible_to?, groups?, stores? }` → `200`; `404` if invisible |
-| DELETE | `/api/lists/{list}` | Deletes the list and its entries → `204`; its items stay in the catalogue; `404` if invisible |
+| DELETE | `/api/lists/{list}` | Deletes the list (kept, with its entries, for a later restore — see `models.md` § Deleting) → `204`; its items stay in the catalogue; `404` if invisible |
 
 Every list response includes `visible_to` as `{ id, name }` entries, the same
 shape as `/api/users` — users never see each other's email.

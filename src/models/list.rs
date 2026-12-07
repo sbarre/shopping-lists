@@ -37,7 +37,12 @@ impl List {
     pub async fn visible(user: &User) -> laravel::Result<Vec<List>> {
         let mut visible = Vec::new();
 
-        for list in List::query().order_by(List::id.desc()).get().await? {
+        for list in List::query()
+            .filter(List::active())
+            .order_by(List::id.desc())
+            .get()
+            .await?
+        {
             if list.is_visible_to(user).await? {
                 visible.push(list);
             }
@@ -48,6 +53,10 @@ impl List {
 
     /// Restricted lists are visible to their creator and named members only.
     pub async fn is_visible_to(&self, user: &User) -> laravel::Result<bool> {
+        if self.status != status::ACTIVE {
+            return Ok(false);
+        }
+
         if self.shared || self.created_by == user.id {
             return Ok(true);
         }

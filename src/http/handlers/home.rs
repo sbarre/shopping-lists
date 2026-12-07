@@ -9,6 +9,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     let mut lists = Vec::new();
 
     for list in List::query()
+        .filter(List::active())
         .with_count(List::items)
         .order_by(List::id.desc())
         .get()

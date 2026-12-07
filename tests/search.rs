@@ -139,3 +139,23 @@ async fn search_only_sees_items_on_visible_lists_or_on_none(app: Application) ->
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_item_only_on_a_deleted_restricted_list_is_visible_to_everyone(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let outsider = User::factory().create().await?;
+    let secret = create_list(&app, &owner, json!({ "name": "Secret", "shared": false })).await;
+    create_item(&app, &owner, secret, json!({ "name": "Truffles" })).await;
+
+    app.delete(format!("/api/lists/{secret}"))
+        .acting_as(&owner)
+        .await
+        .assert_no_content();
+
+    // On no list anymore, so in the catalogue for everyone, as before deletion kept entries.
+    let found = app.get("/api/items?q=Truff").acting_as(&outsider).await;
+    found.assert_ok();
+    assert_eq!(names_of(&found), ["Truffles"]);
+
+    Ok(())
+}

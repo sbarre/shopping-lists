@@ -129,6 +129,7 @@ pub async fn page(Authenticated(user): Authenticated<User>, recipe: Recipe) -> l
 /// The recipes the user can see, alphabetically ignoring case.
 pub async fn visible(user: &User) -> laravel::Result<Vec<RecipeSummary>> {
     let lists = List::visible(user).await?;
+    let active: Vec<i64> = List::query().filter(List::active()).pluck(List::id).await?;
     let mut summaries = Vec::new();
 
     for recipe in Recipe::query()
@@ -138,6 +139,8 @@ pub async fn visible(user: &User) -> laravel::Result<Vec<RecipeSummary>> {
         .await?
     {
         let list = match recipe.list_id {
+            // A deleted list counts as none.
+            Some(id) if !active.contains(&id) => None,
             None => None,
             Some(id) => match lists.iter().find(|list| list.id == id) {
                 Some(list) => Some(named(list)),
@@ -179,8 +182,8 @@ pub async fn on_list(list: &List) -> laravel::Result<Vec<RecipeFilter>> {
 pub async fn list_of(recipe: &Recipe, user: &User) -> laravel::Result<List> {
     ensure_visible(recipe, user).await?;
 
-    match recipe.list_id {
-        Some(id) => Ok(List::find_or_fail(id).await?),
+    match recipe.active_list().await? {
+        Some(list) => Ok(list),
         None => invalid!(list => "This recipe has no list. Choose one and save it first."),
     }
 }
@@ -244,10 +247,7 @@ async fn save_items(recipe: &Recipe, list: &List, user: &User, names: &[String])
 }
 
 async fn details(recipe: &Recipe) -> laravel::Result<RecipeDetails> {
-    let list = match recipe.list_id {
-        Some(id) => List::find(id).await?.map(|list| named(&list)),
-        None => None,
-    };
+    let list = recipe.active_list().await?.map(|list| named(&list));
 
     let mut items = recipe.items().query().with((Item::groups, Item::stores)).get().await?;
     items.sort_by_key(|item| item.name.to_lowercase());

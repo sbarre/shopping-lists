@@ -210,6 +210,13 @@ async fn deleting_a_list_keeps_its_items_in_the_catalogue(app: Application) -> l
         .acting_as(&user)
         .await
         .assert_not_found();
+    assert!(names_of(&app.get("/api/lists").acting_as(&user).await).is_empty());
+
+    // Only marked deleted, its entries kept, so it can be restored.
+    app.assert_database_has("lists", json!({ "id": list_id, "status": -1 }))
+        .await;
+    app.assert_database_has("item_list", json!({ "list_id": list_id, "item_id": item_id }))
+        .await;
 
     // Milk stays in the catalogue, tags and all, ready to go on another list.
     app.get("/api/items").acting_as(&user).await.assert_exact_json(json!([{

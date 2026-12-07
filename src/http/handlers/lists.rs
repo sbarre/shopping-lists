@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use laravel::validation::Sometimes;
 
 use crate::http::handlers::{group_filter, items, recipes, store_filter, users};
-use crate::models::{Group, List, Person, Store, User};
+use crate::models::{Group, List, Person, Store, User, status};
 
 fn shared_by_default() -> bool {
     true
@@ -60,6 +60,7 @@ pub struct UpdateList {
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Vec<List>>> {
     let lists = List::query()
+        .filter(List::active())
         .with((
             List::visible_to,
             List::groups.query(|groups| groups.order_by(db::raw!("lower(name)"))),
@@ -236,12 +237,15 @@ pub async fn update(
     Ok(Json(list))
 }
 
-pub async fn destroy(Authenticated(user): Authenticated<User>, list: List) -> laravel::Result<NoContent> {
+pub async fn destroy(Authenticated(user): Authenticated<User>, mut list: List) -> laravel::Result<NoContent> {
     if !list.is_visible_to(&user).await? {
         laravel::abort!(404);
     }
 
-    list.delete().await?;
+    update!(list {
+        status: status::DELETED
+    })
+    .await?;
 
     Ok(NoContent)
 }

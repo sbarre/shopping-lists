@@ -93,7 +93,8 @@ of any list. An item is put on lists through list entries (below).
   deleting the list, leaves the item in the catalogue so it can be added
   again.
 - **Visibility:** an item is visible to a user if it's on at least one list
-  they can see, or on no list at all. An item that only appears on
+  they can see, or on no list at all. Deleted lists don't count: an item
+  only on deleted lists is on no list. An item that only appears on
   restricted lists you can't see doesn't exist for you.
 
 ## List entry

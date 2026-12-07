@@ -66,9 +66,9 @@ impl Entry {
 }
 
 impl Item {
-    /// Visible when it's on a list the user can see, or on no list at all.
+    /// Visible when it's on a list the user can see, or on no (undeleted) list at all.
     pub async fn is_visible_to(&self, user: &User) -> laravel::Result<bool> {
-        let lists = self.lists().get().await?;
+        let lists = self.lists().query().filter(List::active()).get().await?;
 
         if lists.is_empty() {
             return Ok(true);

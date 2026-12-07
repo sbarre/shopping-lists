@@ -31,13 +31,22 @@ impl Recipe {
 
     /// A recipe follows its list's visibility; with no list, everyone sees it.
     pub async fn is_visible_to(&self, user: &User) -> laravel::Result<bool> {
-        let Some(list_id) = self.list_id else {
-            return Ok(true);
-        };
-
-        match List::find(list_id).await? {
+        match self.active_list().await? {
             Some(list) => list.is_visible_to(user).await,
             None => Ok(true),
         }
+    }
+
+    /// Its list, unless that's been deleted: then the recipe reads as having none, but keeps
+    /// the link so restoring the list reconnects it.
+    pub async fn active_list(&self) -> laravel::Result<Option<List>> {
+        let Some(list_id) = self.list_id else {
+            return Ok(None);
+        };
+
+        List::query()
+            .filter(List::id.eq(list_id) & List::active())
+            .first()
+            .await
     }
 }
