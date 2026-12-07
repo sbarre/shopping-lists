@@ -57,10 +57,12 @@ the `laravel` console, not by the app's HTTP surface.
 Accounts exist only through console commands:
 
 - `laravel user:create` — create a user from a name, email, and password.
-- `laravel user:delete <email>` — remove a user after confirmation. Refuses
-  while the user still owns lists: shared household lists must not disappear
-  with an account, so the operator deletes or reassigns those lists first.
-  Restrictions naming the user are removed with the account.
+- `laravel user:delete <email>` — delete a user after confirmation (kept for
+  a later restore; see `models.md` § Deleting). They can't sign in, their API
+  key stops working, and any session they have open ends. Their restricted
+  lists that nobody else can see are deleted with them; their shared lists,
+  and restricted lists others can see, stay, as do restrictions naming them.
+  Their email is free for a new account.
 - `laravel user:password <email>` — set a new password.
 
 The HTTP API never creates, edits, or deletes users. It only exposes what a

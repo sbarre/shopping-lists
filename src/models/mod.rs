@@ -12,7 +12,7 @@ pub use item_event::ItemEvent;
 pub use list::List;
 pub use recipe::Recipe;
 pub use store::Store;
-pub use user::{Person, User, UserFactory};
+pub use user::{ActiveUsers, Person, User, UserFactory};
 
 /// `status` on users, lists, and recipes: deleting only marks a row, so it can be restored.
 pub mod status {

@@ -1,10 +1,10 @@
 use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::session::StartSession;
-use laravel::{Application, inertia, model};
+use laravel::{Application, inertia};
 
 use crate::http::middleware::{HandleInertiaRequests, authenticate_api_key, example_middleware};
-use crate::models::User;
+use crate::models::ActiveUsers;
 use crate::routes;
 
 pub fn configure() -> ApplicationBuilder {
@@ -15,7 +15,7 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(laravel_mcp::McpServiceProvider::new(routes::mcp::register));
         })
         .with_auth(|auth, _| {
-            auth.session::<model::Users<User>>();
+            auth.session::<ActiveUsers>();
         })
         .with_routing(|routing, _| {
             routing

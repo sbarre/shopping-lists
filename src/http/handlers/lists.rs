@@ -62,7 +62,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let lists = List::query()
         .filter(List::active())
         .with((
-            List::visible_to,
+            List::visible_to.query(|people| people.filter(Person::active())),
             List::groups.query(|groups| groups.order_by(db::raw!("lower(name)"))),
             List::stores.query(|stores| stores.order_by(db::raw!("lower(name)"))),
         ))
@@ -123,7 +123,7 @@ pub async fn show(
 /// Everything a list response carries besides its items.
 async fn load_details(list: &mut List) -> laravel::Result<()> {
     list.load((
-        List::visible_to,
+        List::visible_to.query(|people| people.filter(Person::active())),
         List::groups.query(|groups| groups.order_by(db::raw!("lower(name)"))),
         List::stores.query(|stores| stores.order_by(db::raw!("lower(name)"))),
     ))
@@ -159,7 +159,12 @@ pub async fn edit_page(Authenticated(user): Authenticated<User>, list: List) -> 
         laravel::abort!(404);
     }
 
-    let visible_to = list.visible_to().query().pluck(Person::id).await?;
+    let visible_to = list
+        .visible_to()
+        .query()
+        .filter(Person::active())
+        .pluck(Person::id)
+        .await?;
     let group_ids = list.groups().query().pluck(Group::id).await?;
     let store_ids = list.stores().query().pluck(Store::id).await?;
     let users = other_users(&user).await?;

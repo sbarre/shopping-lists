@@ -8,5 +8,9 @@ pub async fn index(Authenticated(_user): Authenticated<User>) -> laravel::Result
 }
 
 pub async fn directory() -> laravel::Result<Vec<Person>> {
-    Person::query().order_by(Person::name).get().await
+    Person::query()
+        .filter(Person::active())
+        .order_by(Person::name)
+        .get()
+        .await
 }

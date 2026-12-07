@@ -45,7 +45,7 @@ impl ItemEvent {
         let ids: Vec<i64> = events.iter().map(|event| event.actor_id).collect();
 
         Ok(Person::query()
-            .filter(Person::id.is_in(&ids))
+            .filter(Person::id.is_in(&ids) & Person::active())
             .get()
             .await?
             .into_iter()

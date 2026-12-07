@@ -16,7 +16,7 @@ impl RequestGuard for ApiKeys {
             return Ok(None);
         };
 
-        User::first_where(User::api_key.eq(key)).await
+        User::first_where(User::api_key.eq(key) & User::active()).await
     }
 }
 

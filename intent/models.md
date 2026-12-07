@@ -27,6 +27,9 @@ one's name or email is free to use again.
 | password | string | local credential, never returned by the API |
 | api_key | string | unique; generated when the user is created; returned only by `/api/me` |
 
+A deleted user is gone from the user directory and from every list's
+`visible_to`, and shows as `null` wherever an event names them as actor.
+
 No roles. Every authenticated user has identical capabilities: they see and can
 edit every list visible to them.
 
