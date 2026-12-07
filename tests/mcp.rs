@@ -296,3 +296,22 @@ async fn the_server_offers_exactly_the_specified_tools(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_deleted_users_key_is_refused(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.command_args(["user:delete", user.email.as_str()])
+        .expects_confirmation("Delete this user?", true)
+        .await
+        .assert_successful();
+
+    app.post("/api/mcp")
+        .token(&user.api_key)
+        .json(rpc("tools/list", json!({})))
+        .header("accept", ACCEPT)
+        .await
+        .assert_unauthorized();
+
+    Ok(())
+}

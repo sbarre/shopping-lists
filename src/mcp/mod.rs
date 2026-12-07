@@ -18,7 +18,7 @@ impl Middleware for KeyHolder {
         if request.principal::<User>().is_none() {
             // shortcut: looks the key up a second time after the HTTP guard, because the MCP request doesn't carry the guard's user; fine at household scale.
             let user = match request.bearer_token() {
-                Some(key) => User::first_where(User::api_key.eq(key)).await?,
+                Some(key) => User::first_where(User::api_key.eq(key) & User::active()).await?,
                 None => None,
             };
             let Some(user) = user else {
