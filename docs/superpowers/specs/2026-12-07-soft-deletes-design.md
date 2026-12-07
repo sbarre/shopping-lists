@@ -103,10 +103,10 @@ impossible: a deleted record keeps every relation it had.
 - `laravel user:delete <email>` no longer refuses when the user owns lists.
   After confirmation it, in one transaction:
   - sets the user's `status = -1`;
-  - soft-deletes the user's restricted lists that no one else can see
-    (`shared = false` with no `list_user` rows). Their shared lists, and
-    restricted lists with other members, stay as they are, still showing the
-    deleted user as creator;
+  - leaves all of the user's lists as they are, still showing the deleted
+    user as creator. (Soft-deleting their unseen restricted lists was
+    considered and rejected: a deleted list counts as "no list", which would
+    make its items and recipes visible to everyone.)
   - deletes the user's rows in `sessions` and clears their remember token, so
     existing sign-ins end immediately.
 - A deleted user can't sign in: login uses `auth.validate` then checks status

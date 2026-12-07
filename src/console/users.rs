@@ -1,5 +1,4 @@
 use laravel::console::{Console, command};
-use laravel::db;
 use laravel::model::{create, update};
 
 use crate::models::{User, status};
@@ -63,7 +62,7 @@ pub async fn delete_user(
     email: String,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let Some(user) = User::first_where(User::email.eq(&email) & User::active()).await? else {
+    let Some(mut user) = User::first_where(User::email.eq(&email) & User::active()).await? else {
         console.error(format!("No user with the email `{email}`."));
 
         return Ok(1);
@@ -73,22 +72,9 @@ pub async fn delete_user(
         return Ok(0);
     }
 
-    let (id, deleted) = (user.id, status::DELETED);
-
-    // Their shared lists, and restricted ones others can see, stay; only lists nobody else sees go.
-    db::transaction(async |tx| {
-        db::query!(tx, "UPDATE users SET status = {deleted} WHERE id = {id}")
-            .update()
-            .await?;
-        db::query!(
-            tx,
-            "UPDATE lists SET status = {deleted} WHERE created_by = {id} AND shared = false
-             AND NOT EXISTS (SELECT 1 FROM list_user WHERE list_user.list_id = lists.id)"
-        )
-        .update()
-        .await?;
-
-        Ok(())
+    // Their lists stay as they are: a private one keeps its items and recipes private.
+    update!(user {
+        status: status::DELETED
     })
     .await?;
 

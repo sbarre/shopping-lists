@@ -60,7 +60,7 @@ async fn delete_user(app: &Application, user: &User) {
 }
 
 #[laravel::test]
-async fn deleting_a_user_soft_deletes_them_and_their_unseen_lists(app: Application) -> laravel::Result<()> {
+async fn deleting_a_user_keeps_their_lists(app: Application) -> laravel::Result<()> {
     let owner = User::factory().create().await?;
     let member = User::factory().create().await?;
     let shared = new_list(&app, &owner, json!({ "name": "Household" })).await;
@@ -71,13 +71,18 @@ async fn deleting_a_user_soft_deletes_them_and_their_unseen_lists(app: Applicati
     )
     .await;
     let alone = new_list(&app, &owner, json!({ "name": "Diary", "shared": false })).await;
+    app.post(format!("/api/lists/{alone}/items"))
+        .acting_as(&owner)
+        .json(json!({ "name": "Birthday present" }))
+        .await
+        .assert_created();
 
     delete_user(&app, &owner).await;
 
     app.assert_database_has("users", json!({ "id": owner.id, "status": -1 }))
         .await;
-    // Only the list nobody else could see goes with them.
-    app.assert_database_has("lists", json!({ "id": alone, "status": -1 }))
+    // Lists stay, so a list nobody else could see keeps its items private.
+    app.assert_database_has("lists", json!({ "id": alone, "status": 10 }))
         .await;
     app.assert_database_has("lists", json!({ "id": shared, "status": 10 }))
         .await;
@@ -87,6 +92,8 @@ async fn deleting_a_user_soft_deletes_them_and_their_unseen_lists(app: Applicati
         .acting_as(&member)
         .await
         .assert_ok();
+    let found = app.get("/api/items?q=Birthday").acting_as(&member).await;
+    assert_eq!(found.json(), json!([]));
 
     Ok(())
 }
