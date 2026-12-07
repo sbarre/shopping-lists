@@ -6,7 +6,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::Sometimes;
 
-use crate::http::handlers::{group_filter, items, store_filter, users};
+use crate::http::handlers::{group_filter, items, recipes, store_filter, users};
 use crate::models::{Group, List, Person, Store, User};
 
 fn shared_by_default() -> bool {
@@ -189,6 +189,8 @@ pub async fn page(Authenticated(user): Authenticated<User>, list: List, request:
     let groups = list.groups().query().order_by(db::raw!("lower(name)")).get().await?;
     let stores = list.stores().query().order_by(db::raw!("lower(name)")).get().await?;
 
+    let recipes = recipes::on_list(&list).await?;
+
     let store_filter = store_filter::remembered(&request).await?;
     let group_filter = group_filter::remembered(&request).await?;
 
@@ -199,6 +201,7 @@ pub async fn page(Authenticated(user): Authenticated<User>, list: List, request:
             items,
             groups,
             stores,
+            recipes,
             "storeFilter" => store_filter,
             "groupFilter" => group_filter,
         },

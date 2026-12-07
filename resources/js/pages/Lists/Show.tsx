@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { PencilSquareIcon, XMarkIcon } from '@heroicons/react/24/solid';
+import { Cog6ToothIcon, PencilSquareIcon, XMarkIcon } from '@heroicons/react/24/solid';
 
 import { api, errorMessage } from '../../api';
 import { filterItems, STARTING_FILTER } from '../../itemFilters';
 import { toBuyFirst } from '../../sort';
 
 import ItemFilters from '../../components/ItemFilters';
-import TagFilter from '../../components/TagFilter';
+import TagFilter, { ClearFilter } from '../../components/TagFilter';
 import AddItemForm, { type NewItem } from '../../components/AddItemForm';
 import ItemRow, { type Item } from '../../components/ItemRow';
 import ItemSheet from '../../components/ItemSheet';
@@ -24,11 +24,16 @@ interface List {
     name: string;
 }
 
+interface Recipe extends Tag {
+    item_ids: number[];
+}
+
 interface Props {
     list: List;
     items: Item[];
     groups: Tag[];
     stores: Tag[];
+    recipes: Recipe[];
     storeFilter: number | null;
     groupFilter: number | null;
 }
@@ -38,6 +43,7 @@ export default function Show({
     items: initialItems,
     groups,
     stores,
+    recipes,
     storeFilter: rememberedStore,
     groupFilter: rememberedGroup,
 }: Props) {
@@ -48,14 +54,21 @@ export default function Show({
     // A remembered store or group applies only on lists that offer it...
     const store = stores.find((tag) => tag.id === rememberedStore);
     const group = groups.find((tag) => tag.id === rememberedGroup);
+    const [recipeId, setRecipeId] = useState<number | null>(null);
+    const recipe = recipes.find((tag) => tag.id === recipeId);
 
-    const visible = [
-        ...filterItems(
-            items,
-            { ...filter, storeId: store?.id ?? null },
-            stores.map((tag) => tag.id),
-        ),
-    ].sort(toBuyFirst);
+    const visible = filterItems(
+        items,
+        { ...filter, storeId: store?.id ?? null },
+        stores.map((tag) => tag.id),
+    )
+        .filter((item) => !recipe || recipe.item_ids.includes(item.id))
+        .sort(toBuyFirst);
+    const chips = [
+        store && { noun: 'store' as const, name: store.name, clear: () => forget('store') },
+        group && { noun: 'group' as const, name: group.name, clear: () => forget('group') },
+        recipe && { noun: 'recipe' as const, name: recipe.name, clear: () => setRecipeId(null) },
+    ].filter((chip) => !!chip);
     const filtering = filter.status !== STARTING_FILTER.status || filter.text.trim() !== '';
     const [selecting, setSelecting] = useState(false);
     const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -165,7 +178,11 @@ export default function Show({
     }
 
     return (
-        <div className={`min-h-screen ${selecting ? 'pb-40' : 'pb-24'}`}>
+        <div
+            className={`min-h-screen ${
+                selecting ? (chips.length > 0 ? 'pb-52' : 'pb-40') : chips.length > 0 ? 'pb-36' : 'pb-24'
+            }`}
+        >
             <header className="mx-auto flex max-w-lg items-center gap-3 px-4 pt-6">
                 <div className="flex min-w-0 items-center gap-2">
                     <Link href="/" aria-label="Back to lists" className="link px-1 text-2xl leading-none no-underline">
@@ -173,6 +190,13 @@ export default function Show({
                     </Link>
                     <h1 className="truncate text-2xl">{list.name}</h1>
                 </div>
+                <Link
+                    href={`/lists/${list.id}/edit`}
+                    aria-label="Edit list"
+                    className="ml-auto shrink-0 p-1 text-bark hover:text-ink"
+                >
+                    <Cog6ToothIcon aria-hidden className="size-7" />
+                </Link>
             </header>
 
             <main className="mx-auto max-w-lg px-4 py-6">
@@ -212,7 +236,7 @@ export default function Show({
                         <p className="text-sm text-bark">
                             {filtering
                                 ? 'No items match these filters.'
-                                : `Nothing left to buy${store ? ` at ${store.name}` : ''}.`}
+                                : `Nothing left to buy${store ? ` at ${store.name}` : ''}${recipe ? ` for ${recipe.name}` : ''}.`}
                         </p>
                         {filtering && (
                             <button
@@ -260,7 +284,7 @@ export default function Show({
                 aria-label="List tools"
                 className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-ink bg-paper px-4 py-3"
             >
-                <div className="mx-auto flex max-w-lg flex-wrap items-center justify-center gap-2">
+                <div className="mx-auto flex max-w-lg items-center justify-center gap-4">
                     <TagFilter
                         noun="store"
                         options={stores}
@@ -275,26 +299,35 @@ export default function Show({
                         onSelect={(id) => remember('group', id)}
                         onClear={() => forget('group')}
                     />
-                    <Link
-                        href={`/lists/${list.id}/edit`}
-                        aria-label="Edit list"
-                        className="btn btn-secondary px-3 py-1.5"
-                    >
-                        Edit
-                    </Link>
+                    <TagFilter
+                        noun="recipe"
+                        options={recipes}
+                        chosenId={recipe?.id ?? null}
+                        onSelect={setRecipeId}
+                        onClear={() => setRecipeId(null)}
+                    />
                 </div>
             </nav>
 
-            {selecting && (
-                <div className="pointer-events-none fixed inset-x-0 bottom-20 z-10 flex justify-center">
-                    <button
-                        type="button"
-                        onClick={() => setBulkEditing(true)}
-                        disabled={chosen.length === 0}
-                        className="btn btn-primary pointer-events-auto px-6"
-                    >
-                        Edit {chosen.length} {chosen.length === 1 ? 'item' : 'items'}
-                    </button>
+            {(selecting || chips.length > 0) && (
+                <div className="pointer-events-none fixed inset-x-0 bottom-20 z-10 flex flex-col items-center gap-3 px-4">
+                    {selecting && (
+                        <button
+                            type="button"
+                            onClick={() => setBulkEditing(true)}
+                            disabled={chosen.length === 0}
+                            className="btn btn-primary pointer-events-auto px-6"
+                        >
+                            Edit {chosen.length} {chosen.length === 1 ? 'item' : 'items'}
+                        </button>
+                    )}
+                    {chips.length > 0 && (
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {chips.map((chip) => (
+                                <ClearFilter key={chip.noun} noun={chip.noun} name={chip.name} onClear={chip.clear} />
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
 

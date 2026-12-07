@@ -107,9 +107,14 @@ One screen creates and edits a recipe. Top to bottom:
   "Marked 3 items bought on Weekly"). A "Delete recipe" button at the
   bottom asks first, then goes Home.
 
+### List page — `/lists/{list}`
+
+The list's own recipes (those whose list it is) are offered by its recipe
+filter, which shows only the chosen recipe's items; see `ui.md` screen 3.
+
 ## Not here
 
 - No steps, amounts, servings, or per-recipe quantities or notes.
-- No recipe groups or stores of its own, and no recipe filters on a list.
+- No recipe groups or stores of its own.
 - No recipe history; only the item changes it causes are audited.
 - No sharing settings of its own — it follows its list.

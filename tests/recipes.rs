@@ -350,3 +350,36 @@ async fn home_and_the_recipe_pages_show_visible_recipes(app: Application) -> lar
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_list_page_offers_its_recipes_to_filter_by(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let weekly = new_list(&app, &user, json!({ "name": "Weekly" })).await;
+    let other = new_list(&app, &user, json!({ "name": "Other" })).await;
+    let flour = add(&app, &user, weekly, "Flour").await;
+    new_recipe(
+        &app,
+        &user,
+        json!({ "name": "Pancakes", "list": weekly, "items": ["Flour"] }),
+    )
+    .await;
+    new_recipe(&app, &user, json!({ "name": "Bread", "list": weekly, "items": [] })).await;
+    new_recipe(
+        &app,
+        &user,
+        json!({ "name": "Cake", "list": other, "items": ["Flour"] }),
+    )
+    .await;
+
+    app.get(format!("/lists/{weekly}"))
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .component("Lists/Show")
+        .equals("recipes.0.name", "Bread")
+        .equals("recipes.1.name", "Pancakes")
+        .equals("recipes.1.item_ids", json!([flour]))
+        .missing("recipes.2");
+
+    Ok(())
+}

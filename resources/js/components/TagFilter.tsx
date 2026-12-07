@@ -1,48 +1,63 @@
+import { BuildingStorefrontIcon, ClipboardDocumentIcon, TagIcon } from '@heroicons/react/24/solid';
+
+type Noun = 'store' | 'group' | 'recipe';
+
 interface Props {
-    noun: 'store' | 'group';
+    noun: Noun;
     options: { id: number; name: string }[];
     chosenId: number | null;
     onSelect: (id: number) => void;
     onClear: () => void;
 }
 
-/** The header's "Any store" / "Any group" dropdown, a clear button once one is chosen. */
-export default function TagFilter({ noun, options, chosenId, onSelect, onClear }: Props) {
-    const selected = options.find((option) => option.id === chosenId);
+const ICONS = { store: BuildingStorefrontIcon, group: TagIcon, recipe: ClipboardDocumentIcon };
 
-    if (selected) {
-        return (
-            <button
-                type="button"
-                onClick={onClear}
-                aria-label={`Showing items for ${selected.name}. Clear ${noun} filter`}
-                className="btn bg-ochre px-3 py-1.5 text-ink hover:bg-paper"
-            >
-                <span className="max-w-32 truncate">{selected.name}</span>
-                <span aria-hidden className="ml-2 text-base leading-none">
-                    ×
-                </span>
-            </button>
-        );
-    }
+/** A nav bar icon over an invisible dropdown, so the phone's own picker chooses; ochre while one is chosen. */
+export default function TagFilter({ noun, options, chosenId, onSelect, onClear }: Props) {
+    const chosen = options.some((option) => option.id === chosenId);
+    const Icon = ICONS[noun];
 
     if (options.length === 0) {
         return null;
     }
 
     return (
-        <select
-            value=""
-            onChange={(event) => onSelect(Number(event.target.value))}
-            aria-label={`Filter by ${noun}`}
-            className="field w-auto max-w-40 py-1.5 font-semibold"
+        <div
+            className={`relative border-2 border-ink p-2 shadow-hard-sm has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ochre ${
+                chosen ? 'bg-ochre text-ink' : 'bg-paper text-bark hover:bg-white hover:text-ink'
+            }`}
         >
-            <option value="">Any {noun}</option>
-            {options.map((option) => (
-                <option key={option.id} value={option.id}>
-                    {option.name}
-                </option>
-            ))}
-        </select>
+            <Icon aria-hidden className="size-6" />
+            <select
+                value={chosen ? String(chosenId) : ''}
+                onChange={(event) => (event.target.value === '' ? onClear() : onSelect(Number(event.target.value)))}
+                aria-label={`Filter by ${noun}`}
+                className="absolute inset-0 cursor-pointer text-base opacity-0"
+            >
+                <option value="">Any {noun}</option>
+                {options.map((option) => (
+                    <option key={option.id} value={option.id}>
+                        {option.name}
+                    </option>
+                ))}
+            </select>
+        </div>
+    );
+}
+
+/** The floating button naming a chosen filter, which clears it. */
+export function ClearFilter({ noun, name, onClear }: { noun: Noun; name: string; onClear: () => void }) {
+    return (
+        <button
+            type="button"
+            onClick={onClear}
+            aria-label={`Showing ${name}. Clear ${noun} filter`}
+            className="btn pointer-events-auto bg-ochre px-3 py-1.5 text-ink hover:bg-paper"
+        >
+            {name.length > 10 ? `${name.slice(0, 10)}…` : name}
+            <span aria-hidden className="ml-2 text-base leading-none">
+                ×
+            </span>
+        </button>
     );
 }

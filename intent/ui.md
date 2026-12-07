@@ -114,6 +114,7 @@ the `name` prop; no page hard-codes it.
 - **Filters**, applied to the loaded items with the API's filter semantics
   (`models.md`), conjunctively:
   - store: chosen in the nav bar (below);
+  - recipe: chosen in the nav bar (below), showing only the recipe's items;
   - status: a segmented control — To buy / Bought / All, on "To buy" to
     start;
   - text: a filter-as-you-type input over item names (per `search.md`),
@@ -124,9 +125,10 @@ the `name` prop; no page hard-codes it.
   buy") leaves the view at once. Every visit starts on "To buy" with no name
   filter. When items exist but none show: with only the starting filters,
   the list says "Nothing left to buy" (adding "at <Store>" while a store is
-  chosen); otherwise it says no items match, and "Clear filters" goes back
-  to "To buy" and empties the name filter. The store and group are cleared
-  only from their nav bar buttons. The group, also chosen in the nav bar, hides
+  chosen, and "for <Recipe>" while a recipe is); otherwise it says no items match, and "Clear filters" goes back
+  to "To buy" and empties the name filter. The store, group, and recipe are
+  cleared only from their floating buttons (below) or their nav bar
+  dropdowns. The group, also chosen in the nav bar, hides
   nothing: it only splits the list into parts (below).
 - **Item sheet:** the row's edit button opens a bottom sheet with the name
   and quantity side by side on one line (no visible title over the name;
@@ -144,17 +146,26 @@ the `name` prop; no page hard-codes it.
   former user" once that account is deleted). It's loaded when the sheet opens, from `GET
   /api/items/{item}/events`, and shows nothing until then or if loading
   fails. Mirrors `PATCH` / `DELETE /api/lists/{list}/items/{item}`.
-- Header: back to home, list name.
-- Nav bar, in this order: the store filter, the group filter, "Edit" (→
-  screen 5).
-- **Store and group filters:** each is an "Any store" / "Any group" dropdown
-  of this list's stores or groups while none is chosen (hidden when the
-  list offers none). Choosing one turns it into a button showing its name
-  and "×"; clicking it clears that filter. Each choice is remembered on this
+- Header: back to home, list name, and at the right an edit link (a
+  cog-6-tooth icon, labelled "Edit list", → screen 5).
+- Nav bar, centred, in this order: the store filter (a building-storefront
+  icon), the group filter (a tag icon), the recipe filter (a
+  clipboard-document icon).
+- **Store, group, and recipe filters:** each is an icon button that opens the
+  phone's own picker of this list's stores, groups, or recipes (the recipes
+  whose list is this one), headed "Any store" / "Any group" / "Any recipe",
+  which clears it; the icon is labelled "Filter by <store|group|recipe>" and
+  hidden when the list offers none. While one is chosen its icon is filled
+  ochre, and a button floats just above the nav bar showing its name — cut
+  to its first 10 characters with "…" when longer — and "×"; clicking it
+  clears that filter. With several chosen, their buttons sit in one centred
+  row in the nav bar's order; in select mode, "Edit N items" floats above
+  them. The store and group choices are remembered on this
   device for every list and every visit until cleared — it's how you're
   shopping, not a property of one list. One that has since been deleted, or
   that this list doesn't offer, counts as no filter here; the remembered
-  choice still applies on the lists that do offer it. Both can be chosen at
+  choice still applies on the lists that do offer it. The recipe is this
+  page's alone: every visit starts without one. All three can be chosen at
   once.
 - **Parts:** while a store or group is chosen, the items are shown in parts,
   each under a subtitle:

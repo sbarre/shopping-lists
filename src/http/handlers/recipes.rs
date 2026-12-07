@@ -35,6 +35,14 @@ pub struct RecipeSummary {
     pub items_count: u64,
 }
 
+/// A recipe as the list page filters by it.
+#[derive(Serialize)]
+pub struct RecipeFilter {
+    pub id: i64,
+    pub name: String,
+    pub item_ids: Vec<i64>,
+}
+
 /// A recipe with its list and items, alphabetically.
 #[derive(Serialize)]
 pub struct RecipeDetails {
@@ -146,6 +154,25 @@ pub async fn visible(user: &User) -> laravel::Result<Vec<RecipeSummary>> {
     }
 
     Ok(summaries)
+}
+
+/// The list's own recipes, alphabetically ignoring case, to filter it by.
+pub async fn on_list(list: &List) -> laravel::Result<Vec<RecipeFilter>> {
+    let recipes = Recipe::query()
+        .filter(Recipe::list_id.eq(list.id))
+        .with(Recipe::items)
+        .order_by(db::raw!("lower(name)"))
+        .get()
+        .await?;
+
+    Ok(recipes
+        .into_iter()
+        .map(|recipe| RecipeFilter {
+            id: recipe.id,
+            item_ids: recipe.items.iter().map(|item| item.id).collect(),
+            name: recipe.name,
+        })
+        .collect())
 }
 
 /// The recipe's list, for acting on its items; a recipe without one can't.

@@ -47,6 +47,7 @@ function renderPage(
     stores: Tag[] = [],
     groupFilter: number | null = null,
     groups: Tag[] = [],
+    recipes: (Tag & { item_ids: number[] })[] = [],
 ) {
     render(
         <Show
@@ -54,6 +55,7 @@ function renderPage(
             items={items}
             groups={groups}
             stores={stores}
+            recipes={recipes}
             storeFilter={storeFilter}
             groupFilter={groupFilter}
         />,
@@ -222,17 +224,50 @@ describe('List page', () => {
         ]);
     });
 
-    it('keeps the store filter, group filter, and Edit in the nav bar, in that order', () => {
+    it('keeps the store, group, and recipe filters in the nav bar, in that order, and Edit in the header', () => {
         stubApi([]);
-        renderPage([], null, [{ id: 1, name: 'Costco' }], null, [{ id: 4, name: 'Dairy' }]);
+        renderPage(
+            [],
+            null,
+            [{ id: 1, name: 'Costco' }],
+            null,
+            [{ id: 4, name: 'Dairy' }],
+            [{ id: 3, name: 'Pancakes', item_ids: [] }],
+        );
 
         const bar = screen.getByRole('navigation', { name: 'List tools' });
         const controls = [...bar.querySelectorAll('select, a, button')].map(
             (control) => control.getAttribute('aria-label') ?? control.textContent,
         );
 
-        expect(controls).toEqual(['Filter by store', 'Filter by group', 'Edit list']);
-        expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Edit list' })).toBeNull();
+        expect(controls).toEqual(['Filter by store', 'Filter by group', 'Filter by recipe']);
+        expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Edit list' }).getAttribute('href')).toBe(
+            '/lists/1/edit',
+        );
+    });
+
+    it("shows only the chosen recipe's items, alongside the store filter, until its button clears it", async () => {
+        const costco = { id: 1, name: 'Costco' };
+        const coop = { id: 2, name: 'Co-op' };
+        stubApi([]);
+        renderPage(
+            [entry(7, 'Flour', false, [costco]), entry(8, 'Eggs', false, [coop]), entry(9, 'Milk', false, [costco])],
+            costco.id,
+            [costco, coop],
+            null,
+            [],
+            [{ id: 3, name: 'Banana pancakes', item_ids: [7, 8] }],
+        );
+
+        await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by recipe' }), 'Banana pancakes');
+        expect(parts()).toEqual([['Costco', ['Flour']]]);
+
+        const chips = screen.getAllByRole('button', { name: /^Showing / }).map((chip) => chip.textContent);
+        expect(chips).toEqual(['Costco×', 'Banana pan…×']);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Showing Banana pancakes. Clear recipe filter' }));
+        expect(parts()).toEqual([['Costco', ['Flour', 'Milk']]]);
+        expect(screen.queryByRole('button', { name: /Clear recipe filter/ })).toBeNull();
     });
 });
 
@@ -307,6 +342,7 @@ describe('Bulk edit on the list page', () => {
                 items={[eggs, milk]}
                 groups={[]}
                 stores={[costco]}
+                recipes={[]}
                 storeFilter={null}
                 groupFilter={null}
             />,
@@ -366,7 +402,17 @@ describe('Bulk edit on the list page', () => {
 
     it('has no select button when the list offers no groups or stores', () => {
         stubPatches([eggs]);
-        render(<Show list={list} items={[eggs]} groups={[]} stores={[]} storeFilter={null} groupFilter={null} />);
+        render(
+            <Show
+                list={list}
+                items={[eggs]}
+                groups={[]}
+                stores={[]}
+                recipes={[]}
+                storeFilter={null}
+                groupFilter={null}
+            />,
+        );
 
         expect(screen.queryByRole('button', { name: 'Bulk edit' })).toBeNull();
     });

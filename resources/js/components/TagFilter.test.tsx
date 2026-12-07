@@ -2,14 +2,14 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
-import TagFilter from './TagFilter';
+import TagFilter, { ClearFilter } from './TagFilter';
 
 const stores = [
     { id: 7, name: 'Costco' },
     { id: 9, name: 'Co-op' },
 ];
 
-function renderFilter(chosenId: number | null, options = stores, noun: 'store' | 'group' = 'store') {
+function renderFilter(chosenId: number | null, options = stores, noun: 'store' | 'group' | 'recipe' = 'store') {
     const onSelect = vi.fn();
     const onClear = vi.fn();
 
@@ -29,32 +29,31 @@ describe('TagFilter', () => {
         expect(onSelect).toHaveBeenCalledWith(9);
     });
 
-    it('turns into a button with the store name that clears the filter', async () => {
+    it('shows the chosen store, and choosing "Any store" clears it', async () => {
         const { onClear } = renderFilter(7);
+        const select = screen.getByRole('combobox', { name: 'Filter by store' }) as HTMLSelectElement;
 
-        expect(screen.queryByRole('combobox')).toBeNull();
-        const button = screen.getByRole('button', { name: /Clear store filter/ });
-        expect(button.textContent).toContain('Costco');
+        expect(select.selectedOptions[0].textContent).toBe('Costco');
 
-        await userEvent.click(button);
+        await userEvent.selectOptions(select, 'Any store');
         expect(onClear).toHaveBeenCalledOnce();
     });
 
-    it('speaks of groups when filtering by group', async () => {
-        const dairy = { id: 3, name: 'Dairy' };
-        const { onSelect } = renderFilter(null, [dairy], 'group');
-        const select = screen.getByRole('combobox', { name: 'Filter by group' }) as HTMLSelectElement;
+    it('speaks of recipes when filtering by recipe', async () => {
+        const { onSelect } = renderFilter(null, [{ id: 3, name: 'Pancakes' }], 'recipe');
+        const select = screen.getByRole('combobox', { name: 'Filter by recipe' }) as HTMLSelectElement;
 
-        expect(select.selectedOptions[0].textContent).toBe('Any group');
+        expect(select.selectedOptions[0].textContent).toBe('Any recipe');
 
-        await userEvent.selectOptions(select, 'Dairy');
+        await userEvent.selectOptions(select, 'Pancakes');
         expect(onSelect).toHaveBeenCalledWith(3);
     });
 
-    it('falls back to the dropdown when the remembered choice is unknown', () => {
+    it('shows no choice when the remembered one is unknown', () => {
         renderFilter(42);
+        const select = screen.getByRole('combobox', { name: 'Filter by store' }) as HTMLSelectElement;
 
-        expect(screen.getByRole('combobox', { name: 'Filter by store' })).toBeTruthy();
+        expect(select.selectedOptions[0].textContent).toBe('Any store');
     });
 
     it('renders nothing when there is nothing to choose', () => {
@@ -63,5 +62,26 @@ describe('TagFilter', () => {
         );
 
         expect(container.childElementCount).toBe(0);
+    });
+});
+
+describe('ClearFilter', () => {
+    it('names the filter, cut to 10 characters, and clears it', async () => {
+        const onClear = vi.fn();
+
+        render(<ClearFilter noun="recipe" name="Banana pancakes" onClear={onClear} />);
+        const button = screen.getByRole('button', { name: 'Showing Banana pancakes. Clear recipe filter' });
+
+        expect(button.textContent).toContain('Banana pan…');
+
+        await userEvent.click(button);
+        expect(onClear).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a short name whole', () => {
+        render(<ClearFilter noun="store" name="Costco" onClear={() => {}} />);
+
+        expect(screen.getByRole('button').textContent).toContain('Costco');
+        expect(screen.getByRole('button').textContent).not.toContain('…');
     });
 });
