@@ -1,0 +1,16 @@
+# Install on the server: sudo cp lists.service /etc/systemd/system/ && sudo systemctl enable --now lists
+[Unit]
+Description=Shopping Lists
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lists
+WorkingDirectory=/home/lists/lists
+ExecStart=/home/lists/lists/shopping-lists
+Restart=on-failure
+# The app drains requests for SERVER_SHUTDOWN_TIMEOUT (20s) after SIGTERM, so allow longer before SIGKILL.
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

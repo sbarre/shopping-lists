@@ -25,6 +25,9 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
+            // The homelab reverse proxy terminates HTTPS; trust its X-Forwarded-* headers...
+            middleware.trust_proxies(["192.168.2.0/24"]);
+
             middleware
                 .web(|web| {
                     web.append(inertia::middleware(HandleInertiaRequests))
