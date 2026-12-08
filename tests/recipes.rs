@@ -104,6 +104,29 @@ async fn saving_a_recipe_puts_its_items_on_its_list_as_bought(app: Application) 
 }
 
 #[laravel::test]
+async fn saving_a_recipe_leaves_an_existing_item_to_buy_on_other_lists(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let weekly = new_list(&app, &user, json!({ "name": "Weekly" })).await;
+    let baking = new_list(&app, &user, json!({ "name": "Baking" })).await;
+    add(&app, &user, weekly, "Butter").await;
+
+    new_recipe(
+        &app,
+        &user,
+        json!({ "name": "Cookies", "list": baking, "items": ["Butter", "Sugar"] }),
+    )
+    .await;
+
+    assert_eq!(entries(&app, &user, weekly).await, owned(&[("Butter", false)]));
+    assert_eq!(
+        entries(&app, &user, baking).await,
+        owned(&[("Butter", false), ("Sugar", true)])
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn recipes_are_listed_alphabetically_and_validated(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let weekly = new_list(&app, &user, json!({ "name": "Weekly" })).await;

@@ -135,9 +135,7 @@ async fn adding_a_known_name_reuses_the_item_instead_of_duplicating_it(app: Appl
 }
 
 #[laravel::test]
-async fn quantity_purchase_and_notes_are_per_list_while_name_and_tags_are_shared(
-    app: Application,
-) -> laravel::Result<()> {
+async fn everything_about_an_item_is_shared_across_its_lists(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let corner = laravel::model::create!(Store { name: "Corner Shop" }).await?;
     let weekly = shared_list(&app, &user).await;
@@ -170,17 +168,31 @@ async fn quantity_purchase_and_notes_are_per_list_while_name_and_tags_are_shared
             "id": milk_id,
             "list_id": costco,
             "name": "Whole milk",
-            "quantity": "1",
-            "purchased": false,
-            "notes": null,
+            "quantity": "2",
+            "purchased": true,
+            "notes": "The blue one",
             "stores": [{ "id": corner.id, "name": "Corner Shop" }],
         }]));
 
-    // Re-adding keeps the notes; blank notes clear them.
+    // Re-adding marks it to buy everywhere and keeps the notes; blank notes clear them.
     add(&app, &user, weekly, json!({ "name": "Whole milk" }))
         .await
         .assert_ok()
-        .assert_json(json!({ "purchased": false, "notes": "The blue one" }));
+        .assert_json(json!({ "quantity": "2", "purchased": false, "notes": "The blue one" }));
+    app.get(format!("/api/lists/{costco}/items?purchased=false"))
+        .acting_as(&user)
+        .await
+        .assert_json(json!([{ "id": milk_id }]));
+
+    // Taken off one list and put on another, it keeps its quantity and notes.
+    app.delete(format!("/api/lists/{costco}/items/{milk_id}"))
+        .acting_as(&user)
+        .await
+        .assert_no_content();
+    add(&app, &user, costco, json!({ "name": "Whole milk" }))
+        .await
+        .assert_created()
+        .assert_json(json!({ "quantity": "2", "notes": "The blue one" }));
 
     let cleared = app
         .patch(format!("/api/lists/{weekly}/items/{milk_id}"))

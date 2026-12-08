@@ -3,14 +3,14 @@ use std::collections::HashMap;
 use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::http::{Created, NoContent};
-use laravel::model::{Joined, create, joined, update};
+use laravel::model::{create, update};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::validation::{Field, RuleError, Sometimes, ValidationRule, invalid};
 use serde_json::json;
 
 use crate::http::handlers::activity::Named;
-use crate::models::{Entry, Group, Item, ItemEvent, List, ListEntry, Person, Recipe, Store, User};
+use crate::models::{Entry, Group, Item, ItemEvent, List, Person, Recipe, Store, User};
 
 /// Quantity must be strictly greater than zero.
 pub struct PositiveQuantity;
@@ -149,7 +149,7 @@ pub async fn put_on_list(user: &User, list: &List, input: &NewItem) -> laravel::
         invalid!(name => "The name field is required.");
     }
 
-    let item = match named(name).await? {
+    let mut item = match named(name).await? {
         Some(item) => item,
         None => {
             let item = create!(Item { name }).await?;
@@ -161,32 +161,29 @@ pub async fn put_on_list(user: &User, list: &List, input: &NewItem) -> laravel::
         }
     };
 
-    if list.items().joined().find(item.id).await?.is_some() {
-        let before = entry(list, item.id).await?;
-        let mut values = ListEntry::values().purchased(false);
+    let before = match list.items().joined().find(item.id).await? {
+        Some(_) => Some(entry(list, item.id).await?),
+        None => None,
+    };
 
-        if let Some(quantity) = input.quantity.clone() {
-            values = values.quantity(quantity);
-        }
+    let mut update = item.update().purchased(false);
 
-        list.items().update_join_row(&item, values).await?;
-
-        let after = entry(list, item.id).await?;
-        record_changes(list, user, &before, &after).await?;
-
-        return Ok((Entry::new(list.id, &after), false));
+    if let Some(quantity) = input.quantity.clone() {
+        update = update.quantity(quantity);
     }
 
-    let quantity = input
-        .quantity
-        .clone()
-        .unwrap_or_else(|| "1".parse().expect("valid default quantity"));
-    list.items().attach((&item, joined!(ListEntry { quantity }))).await?;
+    update.await?;
 
-    let added = entry(list, item.id).await?;
-    ItemEvent::record(item.id, list.id, user.id, "created", audited(&added)).await?;
+    let Some(before) = before else {
+        put_on(list, user, &item).await?;
 
-    Ok((Entry::new(list.id, &added), true))
+        return Ok((Entry::new(list.id, &entry(list, item.id).await?), true));
+    };
+
+    let after = entry(list, item.id).await?;
+    record_changes(list, user, &before, &after).await?;
+
+    Ok((Entry::new(list.id, &after), false))
 }
 
 pub async fn update(
@@ -213,30 +210,28 @@ pub async fn update(
         update!(item { name }).await?;
     }
 
+    let mut update = item.update();
+
+    if let Some(quantity) = input.quantity.present() {
+        update = update.quantity(quantity.clone());
+    }
+
+    if let Some(purchased) = input.purchased.present() {
+        update = update.purchased(*purchased);
+    }
+
+    if !input.notes.is_missing() {
+        update = update.notes(input.notes.present().cloned().flatten());
+    }
+
+    update.await?;
+
     if let Some(groups) = input.groups.present() {
         item.groups().sync(groups).await?;
     }
 
     if let Some(stores) = input.stores.present() {
         item.stores().sync(stores).await?;
-    }
-
-    if input.quantity.present().is_some() || input.purchased.present().is_some() || !input.notes.is_missing() {
-        let mut values = ListEntry::values();
-
-        if let Some(quantity) = input.quantity.present() {
-            values = values.quantity(quantity.clone());
-        }
-
-        if let Some(purchased) = input.purchased.present() {
-            values = values.purchased(*purchased);
-        }
-
-        if !input.notes.is_missing() {
-            values = values.notes(input.notes.present().cloned().flatten());
-        }
-
-        list.items().update_join_row(&item, values).await?;
     }
 
     let after = entry(&list, item.id).await?;
@@ -364,8 +359,8 @@ pub async fn events(
 pub async fn on_list(list: &List) -> laravel::Result<Vec<Entry>> {
     let mut entries: Vec<Entry> = list
         .items()
-        .joined()
-        .query(|items| items.with((Item::groups, Item::stores)))
+        .query()
+        .with((Item::groups, Item::stores))
         .get()
         .await?
         .iter()
@@ -377,24 +372,19 @@ pub async fn on_list(list: &List) -> laravel::Result<Vec<Entry>> {
     Ok(entries)
 }
 
-/// Puts the item on the list, quantity 1, bought or to buy, and records it.
-pub(crate) async fn put_on(list: &List, user: &User, item: &Item, purchased: bool) -> laravel::Result<()> {
-    let quantity: Decimal = "1".parse().expect("valid default quantity");
-    list.items()
-        .attach((item, joined!(ListEntry { quantity, purchased })))
-        .await?;
+/// Puts the item on the list as it is, bought or to buy, and records it.
+pub(crate) async fn put_on(list: &List, user: &User, item: &Item) -> laravel::Result<()> {
+    list.items().attach(item).await?;
 
     let added = entry(list, item.id).await?;
 
     ItemEvent::record(item.id, list.id, user.id, "created", audited(&added)).await
 }
 
-/// Marks the item on the list bought or to buy, recording any change.
-pub(crate) async fn set_purchased(list: &List, user: &User, item: &Item, purchased: bool) -> laravel::Result<()> {
+/// Marks the item on the list bought or to buy, everywhere, recording any change.
+pub(crate) async fn set_purchased(list: &List, user: &User, item: &mut Item, purchased: bool) -> laravel::Result<()> {
     let before = entry(list, item.id).await?;
-    list.items()
-        .update_join_row(item, ListEntry::values().purchased(purchased))
-        .await?;
+    item.update().purchased(purchased).await?;
     let after = entry(list, item.id).await?;
 
     record_changes(list, user, &before, &after).await
@@ -416,11 +406,12 @@ pub(crate) async fn named(name: &str) -> laravel::Result<Option<Item>> {
         .await
 }
 
-async fn entry(list: &List, item_id: i64) -> laravel::Result<Joined<Item, ListEntry>> {
+/// The item, with its groups and stores, if it's on the list.
+async fn entry(list: &List, item_id: i64) -> laravel::Result<Item> {
     let found = list
         .items()
-        .joined()
-        .query(|items| items.with((Item::groups, Item::stores)))
+        .query()
+        .with((Item::groups, Item::stores))
         .find(item_id)
         .await?;
 
@@ -459,7 +450,7 @@ fn passes(tags: &[i64], offered: &[i64], wanted: Option<i64>) -> bool {
 
 /// The entry's audited values. Group and store names are sorted so the audit
 /// compares sets, not pivot join order.
-fn audited(entry: &Joined<Item, ListEntry>) -> serde_json::Value {
+fn audited(entry: &Item) -> serde_json::Value {
     let mut groups: Vec<&str> = entry.groups.iter().map(|group| group.name.as_str()).collect();
     let mut stores: Vec<&str> = entry.stores.iter().map(|store| store.name.as_str()).collect();
     groups.sort_unstable();
@@ -467,21 +458,16 @@ fn audited(entry: &Joined<Item, ListEntry>) -> serde_json::Value {
 
     json!({
         "name": entry.name,
-        "quantity": entry.join.quantity.normalized().to_string(),
-        "purchased": entry.join.purchased,
-        "notes": entry.join.notes,
+        "quantity": entry.quantity.normalized().to_string(),
+        "purchased": entry.purchased,
+        "notes": entry.notes,
         "groups": groups,
         "stores": stores,
     })
 }
 
 /// Records what changed between two states of an entry; a no-op records nothing.
-async fn record_changes(
-    list: &List,
-    user: &User,
-    before: &Joined<Item, ListEntry>,
-    after: &Joined<Item, ListEntry>,
-) -> laravel::Result<()> {
+async fn record_changes(list: &List, user: &User, before: &Item, after: &Item) -> laravel::Result<()> {
     let (from, to) = (audited(before), audited(after));
     let mut changes = serde_json::Map::new();
 

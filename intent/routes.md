@@ -77,12 +77,12 @@ Every response below is an entry in the flat shape from `models.md`.
   case and surrounding whitespace. A new name creates the item (with any
   `groups`/`stores` sent) and puts it on the list → `201`. An existing item
   that isn't on the list is put on it → `201`; one that is on it is marked
-  to buy → `200`. Either way a sent `quantity` is set on the entry, and
+  to buy → `200`. Either way the item is marked to buy, on every list it's
+  on; a sent `quantity` is set on the item (otherwise it keeps its own), and
   `groups`/`stores` are ignored for an item that already existed. Adding
   never creates a second item or a second entry.
-- `PATCH` splits its fields: `quantity`, `purchased`, and `notes` change
-  this list's entry; `name`, `groups`, and `stores` change the item on every
-  list. `notes: null` or blank notes clear them; notes over 1000 characters
+- `PATCH` changes the item, so every field applies on every list it's on;
+  the list only decides access. `notes: null` or blank notes clear them; notes over 1000 characters
   → `422`.
   Renaming to another item's name (ignoring case) → `422` on `name`.
 - `PATCH` is the purchase toggle: `{ "purchased": true }`. The toggle is

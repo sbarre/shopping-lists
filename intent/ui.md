@@ -76,7 +76,7 @@ the `name` prop; no page hard-codes it.
   alphabetical ignoring case; ticking an item moves it down among the bought
   ones at once, and unticking moves it back. Each row: purchase checkbox,
   name, quantity (shown as `×N` only when it isn't 1), a document-text icon
-  after them when the item has notes on this list, the names of the
+  after them when the item has notes, the names of the
   item's groups and stores that this list offers (others are left out), and
   an edit button (a pencil-square icon, labelled "Edit <name>") at the
   right, vertically centred. Bought items are struck through.
@@ -139,8 +139,7 @@ the `name` prop; no page hard-codes it.
   notes field below them, checkboxes for the groups and stores this list
   offers, and a footer with "Save", "Remove" (with a confirmation that it
   only takes the item off this list), and "History" (screen 6). Under the
-  name, groups, and stores a note says they change the item on every list;
-  quantity and notes are this list's alone. Tapping outside the sheet or
+  fields a note says changes apply on every list the item is on. Tapping outside the sheet or
   pressing Escape closes it without saving. The item's groups and stores that this list doesn't
   offer aren't shown and are kept as they are on save. A section with
   nothing to offer is left out, with a pointer to "Edit" (screen 5) when

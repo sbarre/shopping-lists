@@ -1,4 +1,4 @@
-use laravel::model::{BelongsToMany, Joined, join_row, model};
+use laravel::model::{BelongsToMany, join_row, model};
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
 use serde::Serialize;
@@ -10,6 +10,15 @@ use crate::models::{Group, List, Store, User};
 pub struct Item {
     pub id: i64,
     pub name: String,
+    #[serde(skip)]
+    #[default]
+    pub quantity: Decimal,
+    #[serde(skip)]
+    #[default]
+    pub purchased: bool,
+    #[serde(skip)]
+    #[default]
+    pub notes: Option<String>,
     #[serde(skip)]
     pub created_at: Timestamp,
     #[serde(skip)]
@@ -24,19 +33,14 @@ pub struct Item {
     pub lists: BelongsToMany<List, ListEntry>,
 }
 
-/// An item on a list: how much, whether it's been bought there, and notes for it.
+/// An item being on a list; how much, whether it's bought, and notes are the item's.
 #[join_row(table = "item_list")]
 pub struct ListEntry {
-    pub quantity: Decimal,
-    #[default]
-    pub purchased: bool,
-    #[default]
-    pub notes: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
-/// The API's flat view of an entry: the item's fields with the list's.
+/// The API's view of an item on a list.
 #[derive(Clone, Debug, Serialize)]
 pub struct Entry {
     pub id: i64,
@@ -51,15 +55,15 @@ pub struct Entry {
 
 impl Entry {
     /// Needs the item's groups and stores loaded.
-    pub fn new(list_id: i64, item: &Joined<Item, ListEntry>) -> Self {
+    pub fn new(list_id: i64, item: &Item) -> Self {
         Self {
             id: item.id,
             list_id,
             name: item.name.clone(),
             // Postgres reads back the column's full scale ("2.000"), SQLite what was written ("2")...
-            quantity: item.join.quantity.normalized(),
-            purchased: item.join.purchased,
-            notes: item.join.notes.clone(),
+            quantity: item.quantity.normalized(),
+            purchased: item.purchased,
+            notes: item.notes.clone(),
             groups: item.groups.to_vec(),
             stores: item.stores.to_vec(),
         }

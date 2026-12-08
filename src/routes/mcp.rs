@@ -59,9 +59,8 @@ pub fn register(mcp: &mut Mcp) {
              invalid, nothing is added.",
         ))
         .tool(tool("update_item", items::update_item).description(
-            "Change an item on a list. quantity, purchased and notes are this list's own; name, groups and stores \
-             belong to the item and change it on every list. purchased: true marks it bought; notes: null clears \
-             the notes.",
+            "Change an item on a list. Every field belongs to the item and changes it on every list it's on. \
+             purchased: true marks it bought; notes: null clears the notes.",
         ))
         .tool(
             tool("remove_item", items::remove_item)

@@ -63,7 +63,7 @@ describe('ItemSheet', () => {
         const { onSaved } = renderSheet();
 
         expect(screen.queryByRole('checkbox', { name: 'Walmart' })).toBeNull();
-        expect(screen.getByText(/change it on every list/)).toBeTruthy();
+        expect(screen.getByText(/Changes apply on every list/)).toBeTruthy();
 
         await userEvent.click(screen.getByRole('checkbox', { name: 'Costco' }));
         await userEvent.click(screen.getByRole('checkbox', { name: 'Dairy' }));

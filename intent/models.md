@@ -85,11 +85,20 @@ of any list. An item is put on lists through list entries (below).
 | --- | --- | --- |
 | id | integer | |
 | name | string | required; unique ignoring case ("milk" and "Milk" are one item) |
+| quantity | decimal | defaults to `1`; always > 0 |
+| purchased | boolean | default `false` |
+| notes | text or `null` | free text, at most 1000 characters; trimmed, and blank is stored as `null` |
 | groups | set of groups | optional; requests send id arrays, responses include `id` + `name` |
 | stores | set of stores | optional; requests send id arrays, responses include `id` + `name` |
 
-- Name, groups, and stores belong to the item, not a list: changing them
-  changes the item on every list it's on.
+- Everything about an item belongs to it, not a list: changing its name,
+  quantity, purchase state, notes, groups, or stores changes it on every
+  list it's on. Buying Milk for "Weekly" marks it bought on "Costco" too.
+- Purchase state is a plain toggle; there is no purchased timestamp and no
+  automatic clearing.
+- Quantity, purchase state, and notes are returned only as part of a list
+  entry (below); search results and recipes show just the item's name,
+  groups, and stores.
 - `groups` and `stores` are many-to-many. Updates replace the whole set (like
   `visible_to`); an empty set removes all associations.
 - Items are never deleted through the API. Removing an item from a list, or
@@ -102,33 +111,27 @@ of any list. An item is put on lists through list entries (below).
 
 ## List entry
 
-An item on a list: what makes the list "Weekly groceries" contain Milk, how
-much, and whether it's been bought.
+An item on a list: what makes the list "Weekly groceries" contain Milk.
+It holds nothing of its own; how much, whether it's bought, and notes are
+the item's.
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | list_id | list id | required |
 | item_id | item id | required; an item is on a list at most once |
-| quantity | decimal | defaults to `1`; always > 0 |
-| purchased | boolean | default `false` |
-| notes | text or `null` | free text, at most 1000 characters; trimmed, and blank is stored as `null` |
 
-- Quantity, purchase state, and notes are per list: buying Milk for
-  "Weekly" leaves it to buy on "Costco", and "the blue one" noted on Weekly
-  isn't seen on Costco. Re-adding an item that's on the list keeps its
-  notes; taking it off the list discards them.
-- Purchase state is a plain toggle; there is no purchased timestamp and no
-  automatic clearing.
+- Putting an item on a list, or taking it off, leaves its quantity and
+  notes as they are; taking it off its last list keeps them too.
 - An entry's access follows its list: access to the list is access to all
   its entries, and to their items' names, groups, and stores.
-- Over the API an entry is one flat object — its item's fields plus its own:
+- Over the API an entry is one flat object — its item's fields plus the list:
   `{ id, list_id, name, quantity, purchased, notes, groups, stores }`, where `id` is
   the item's id.
 
 ## Item events (audit log)
 
-Every change to an item or one of its list entries is recorded as an
-immutable event, against the list it was made through:
+Every change to an item, and every time it's put on or taken off a list,
+is recorded as an immutable event, against the list it was made through:
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -146,12 +149,11 @@ An event is visible to whoever can see its list, so a rename made through
 Events whose list is deleted or unknown remain in the database but are no
 longer reachable over HTTP.
 
-- `created` records the entry's initial values with its item's name, groups,
-  and stores; `updated` records only the fields that actually changed —
-  entry fields (`quantity`, `purchased`, `notes`) and item fields (`name`, `groups`,
-  `stores`) alike — each as `{ from, to }`, so a purchase toggle is visible
+- `created` records the item's values as it went on the list; `updated`
+  records only the fields that actually changed (`name`, `quantity`,
+  `purchased`, `notes`, `groups`, `stores`), each as `{ from, to }`, so a purchase toggle is visible
   in the log as e.g. `purchased: { from: false, to: true }`; `deleted`
-  records the entry's final values with the item's name.
+  records the item's values as it came off the list.
 - Events are append-only and outlive their entry, their actor, and their
   list: the `item_id`/`actor_id`/`list_id` columns are deliberately
   unconstrained so audit history survives any deletion. A no-op update
@@ -186,8 +188,8 @@ it from its items and lists.
 ## Filter semantics
 
 A list's entries may be listed with optional filters. Filters are conjunctive
-and apply only to the associated attribute — stores and groups are the
-item's, purchase state is the entry's. On a list, an item's stores and groups
+and apply only to the associated attribute — stores, groups, and purchase
+state are all the item's. On a list, an item's stores and groups
 count only where the list offers them: an item tagged only with stores the
 list doesn't offer is untagged as far as that list's store filter is
 concerned (and likewise for groups), matching what its row shows. Search

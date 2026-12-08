@@ -8,11 +8,12 @@ use crate::models::{Entry, Recipe, User};
 pub async fn store(Authenticated(user): Authenticated<User>, recipe: Recipe) -> laravel::Result<Json<Vec<Entry>>> {
     let list = recipes::list_of(&recipe, &user).await?;
 
-    for item in recipe.items().query().get().await? {
+    for mut item in recipe.items().query().get().await? {
         if list.items().joined().find(item.id).await?.is_some() {
-            items::set_purchased(&list, &user, &item, false).await?;
+            items::set_purchased(&list, &user, &mut item, false).await?;
         } else {
-            items::put_on(&list, &user, &item, false).await?;
+            item.update().purchased(false).await?;
+            items::put_on(&list, &user, &item).await?;
         }
     }
 
@@ -23,9 +24,9 @@ pub async fn store(Authenticated(user): Authenticated<User>, recipe: Recipe) -> 
 pub async fn destroy(Authenticated(user): Authenticated<User>, recipe: Recipe) -> laravel::Result<Json<Vec<Entry>>> {
     let list = recipes::list_of(&recipe, &user).await?;
 
-    for item in recipe.items().query().get().await? {
+    for mut item in recipe.items().query().get().await? {
         if list.items().joined().find(item.id).await?.is_some() {
-            items::set_purchased(&list, &user, &item, true).await?;
+            items::set_purchased(&list, &user, &mut item, true).await?;
         }
     }
 

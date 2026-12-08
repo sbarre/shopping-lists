@@ -20,9 +20,10 @@ mark them all bought again.
 - An item can be in many recipes, and a recipe holds an item at most once.
   A recipe holds items, not quantities or notes.
 - **A recipe's items are on its list.** Saving a recipe puts each of its
-  items that isn't on the list onto it as **bought** (quantity 1), so they
-  stay out of "To buy" until asked for; items already on the list keep
-  their state. Moving a recipe to another list puts its items on the new
+  items that isn't on the list onto it as it is: an item new to the
+  catalogue is created **bought** (quantity 1), so it stays out of "To buy"
+  until asked for, while an existing item keeps its state, so one still to
+  buy elsewhere isn't marked bought. Moving a recipe to another list puts its items on the new
   one the same way and leaves them on the old one. Taking an item out of a
   recipe leaves it on the list.
 - **Visibility** follows the recipe's list: a recipe is visible to whoever
@@ -53,12 +54,14 @@ mark them all bought again.
   Names that match the same item count once.
 - A recipe is returned as `{ id, name, description, source_url, list, items }`, each
   item `{ id, name, groups, stores }`.
-- Saving (`POST`/`PUT`) puts the items not yet on the list onto it as
-  bought, as above.
+- Saving (`POST`/`PUT`) puts the items not yet on the list onto it, as
+  above.
 - Marking to buy does for each item what `POST /api/lists/{list}/items`
   does with its name: an item not on the list (taken off it since) is put
-  on it to buy (quantity 1), a bought one is marked to buy again, one
+  on it to buy (keeping its quantity), a bought one is marked to buy again, one
   already to buy is left as it is.
+- Marking to buy and bought change the items themselves, so on every list
+  they're on.
 - Marking bought sets each item on the list that's still to buy to bought,
   as `PATCH /api/lists/{list}/items/{item}` with `purchased: true` does;
   items already bought, or no longer on the list, are left alone. Nothing is

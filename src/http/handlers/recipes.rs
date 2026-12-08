@@ -230,15 +230,21 @@ async fn ensure_unique(name: &str, except: Option<i64>) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Finds or creates each named item, makes them the recipe's, and puts any not
-/// yet on its list there as bought.
+/// Finds or creates each named item (new ones bought), makes them the recipe's,
+/// and puts any not yet on its list there as they are.
 async fn save_items(recipe: &Recipe, list: &List, user: &User, names: &[String]) -> laravel::Result<()> {
     let mut ids = Vec::new();
 
     for name in names {
         let item = match items::named(name).await? {
             Some(item) => item,
-            None => create!(Item { name: name.as_str() }).await?,
+            None => {
+                create!(Item {
+                    name: name.as_str(),
+                    purchased: true
+                })
+                .await?
+            }
         };
 
         if ids.contains(&item.id) {
@@ -248,7 +254,7 @@ async fn save_items(recipe: &Recipe, list: &List, user: &User, names: &[String])
         ids.push(item.id);
 
         if list.items().joined().find(item.id).await?.is_none() {
-            items::put_on(list, user, &item, true).await?;
+            items::put_on(list, user, &item).await?;
         }
     }
 

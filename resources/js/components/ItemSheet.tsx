@@ -200,10 +200,7 @@ export default function ItemSheet({ item, listId, groups, stores, onClose, onSav
                                 </fieldset>
                             )}
 
-                            <p className="text-xs text-bark">
-                                Name, groups and stores change it on every list; quantity and notes are just for this
-                                list.
-                            </p>
+                            <p className="text-xs text-bark">Changes apply on every list this item is on.</p>
 
                             {error && <p className="error">{error}</p>}
 

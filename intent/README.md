@@ -25,9 +25,9 @@ the `laravel` console, not by the app's HTTP surface.
 - Groups and stores are global (not per-list), optional, and deletable;
   deleting one disassociates its items rather than deleting them.
 - Items form one household catalogue with unique names, and the same item
-  can be on many lists. Quantity, purchase state (a simple boolean toggle),
-  and notes are per list; name, groups, and stores are the item's,
-  everywhere.
+  can be on many lists. Everything about an item — name, quantity,
+  purchase state (a simple boolean toggle), notes, groups, and stores — is
+  the item's, the same on every list it's on.
 - Item mutations are auditable: who added an item to a list, and every later change —
   including purchase toggles — is recorded with actor and timestamp, and can
   never be rewritten through the API.
