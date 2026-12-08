@@ -56,7 +56,8 @@ impl Entry {
             id: item.id,
             list_id,
             name: item.name.clone(),
-            quantity: item.join.quantity.clone(),
+            // Postgres reads back the column's full scale ("2.000"), SQLite what was written ("2")...
+            quantity: item.join.quantity.normalized(),
             purchased: item.join.purchased,
             notes: item.join.notes.clone(),
             groups: item.groups.to_vec(),

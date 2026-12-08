@@ -1,5 +1,5 @@
 [package]
-name = "laravel-rust"
+name = "shopping-lists"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -10,7 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
-laravel-rust = { version = "0.1", features = ["database-sqlite", "redis", "sqs"] }
+laravel-rust = { version = "0.1", features = ["database-postgres", "database-sqlite", "redis", "sqs"] }
 laravel-rust-mcp = "0.1.3"
 mimalloc = "0.1"
 schemars = "1"

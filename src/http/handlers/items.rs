@@ -467,7 +467,7 @@ fn audited(entry: &Joined<Item, ListEntry>) -> serde_json::Value {
 
     json!({
         "name": entry.name,
-        "quantity": entry.join.quantity.to_string(),
+        "quantity": entry.join.quantity.normalized().to_string(),
         "purchased": entry.join.purchased,
         "notes": entry.join.notes,
         "groups": groups,

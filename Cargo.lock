@@ -2186,21 +2186,6 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust"
-version = "0.1.0"
-dependencies = [
- "laravel-rust 0.1.4",
- "laravel-rust-mcp",
- "mimalloc",
- "schemars",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "laravel-rust"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "720eb3a3e71c72853c23465cfdd6f479f707efaa06df2cc2b9d43393e6111bca"
@@ -2424,6 +2409,7 @@ dependencies = [
  "sqlx-core",
  "tempfile",
  "thiserror",
+ "time",
  "tokio",
  "tracing",
  "ulid",
@@ -2593,7 +2579,7 @@ dependencies = [
  "futures-util",
  "http",
  "indexmap",
- "laravel-rust 0.1.4",
+ "laravel-rust",
  "rmcp",
  "schemars",
  "serde",
@@ -3845,6 +3831,21 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "shopping-lists"
+version = "0.1.0"
+dependencies = [
+ "laravel-rust",
+ "laravel-rust-mcp",
+ "mimalloc",
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "signal-hook"
