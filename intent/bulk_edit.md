@@ -39,11 +39,15 @@ screen 3) and changes nothing else about items.
   disabled while nothing is selected and reads "Edit 1 item" for one.
 - The list leaves room below its last row so the floating button never
   covers it.
+- On wide screens (`ui.md`, screen 3, Wide screens), with no nav bar, it
+  floats at the bottom of the list column instead.
 
 ## The bulk sheet
 
-Tapping "Edit N items" opens a bottom sheet titled "Edit N items" with the
-list's offered groups and stores as checkboxes, in sections like the item
+Tapping "Edit N items" opens a bottom sheet (on wide screens, the same
+right-hand panel as the item sheet, with its Close button) titled "Edit N
+items" with the list's offered groups and stores as checkboxes, in sections
+like the item
 sheet's (a section with nothing to offer is left out). Each checkbox starts
 in one of three states, from the selected items:
 

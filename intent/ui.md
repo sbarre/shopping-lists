@@ -1,6 +1,6 @@
 # UI — Screens
 
-The web UI is a thin, mobile-first Inertia client over the same behavior as
+The web UI is a thin, phone-first Inertia client over the same behavior as
 the API. Every screen below mirrors endpoints in `routes.md`; nothing in the
 UI may exist that isn't reachable via the API. Pages render data from
 server-side props; every write to app data goes through `/api`. The one
@@ -9,8 +9,10 @@ exception is the store and group filters, per-device preferences (see
 
 ## Design posture
 
-- **Mobile-first.** One column, large tap targets, thumb-reachable primary
-  actions. It will be used standing in a store, on a phone.
+- **Phone-first.** One column, large tap targets, thumb-reachable primary
+  actions. It will be used standing in a store, on a phone. The one
+  exception is the list page on wide screens (1024px and up), which uses the
+  room for columns (screen 3, Wide screens).
 - **Neo-brutalist, earth-toned.** Thick ink borders, hard offset shadows, no
   rounded corners; kraft/umber/moss palette with readable contrast. Lists'
   accent is moss green; recipes' is terracotta (`clay`) — the "New recipe"
@@ -39,9 +41,11 @@ exception is the store and group filters, per-device preferences (see
   (screen 8).
 - **Nav bar.** A signed-in page's own tools can sit in a bar fixed to the
   bottom of the screen, their controls centred in one row. For now only the
-  list page (screen 3) has one. The page leaves room below its content so
-  the bar never covers the last item or the footer.
-- **Phone-sized.** No page is wider than a phone screen, and text fields
+  list page (screen 3) has one, and on wide screens it becomes that page's
+  sidebar instead. The page leaves room below its content so the bar never
+  covers the last item or the footer.
+- **Phone-sized.** No page is wider than a phone screen (the list page's
+  wide-screen columns aside: its list column still is), and text fields
   and dropdowns use 16px text — below that, phones zoom in when one is
   focused and stay zoomed.
 - **No real-time.** Changes made by other household members appear on next
@@ -184,6 +188,28 @@ the `name` prop; no page hard-codes it.
   part with no items is left out, subtitle and all.
 - **Bulk edit:** select mode for changing several items' groups and stores
   at once; see `bulk_edit.md`.
+- **Wide screens (1024px and up):** the page is laid out in columns from the
+  left edge instead of one centred column; below that width it's exactly as
+  described above.
+  - **Sidebar:** the nav bar is replaced by a sidebar on the left, fixed in
+    place while the list scrolls (scrolling on its own when it's taller than
+    the screen). It shows the store, group, and recipe filters as titled
+    lists — "Stores", "Groups", "Recipes", each with its nav bar icon — with
+    every option visible: "Any store" / "Any group" / "Any recipe" first,
+    then this list's options. Clicking one chooses it, with the same effect
+    and memory as the nav bar's picker; "Any …" clears it. The chosen option
+    is filled in its colour (denim, ochre, terracotta); with none chosen,
+    "Any …" is filled dark. A filter the list offers nothing for is left
+    out, and with none to show there's no sidebar. The floating buttons
+    naming chosen filters aren't shown: the sidebar shows them.
+  - **List column:** the header, add form, filters, items, and footer, at
+    phone width beside the sidebar.
+  - **Item sheet:** opens as a panel to the right of the list, fixed in place
+    while the list scrolls, with no dimmed backdrop. It has a close button
+    (an x-mark, labelled "Close") at its top right; Escape also closes it,
+    but clicking elsewhere on the page doesn't. Clicking another item's edit
+    button switches the panel to that item, dropping unsaved changes.
+    History opens inside the panel.
 - Mirrors `GET /api/lists/{list}` and the item endpoints.
 
 ### 4. New list — `/lists/new`

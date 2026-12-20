@@ -7,7 +7,7 @@ import { filterItems, STARTING_FILTER } from '../../itemFilters';
 import { toBuyFirst } from '../../sort';
 
 import ItemFilters from '../../components/ItemFilters';
-import TagFilter, { ClearFilter } from '../../components/TagFilter';
+import TagFilter, { ClearFilter, TagFacet } from '../../components/TagFilter';
 import AddItemForm, { type NewItem } from '../../components/AddItemForm';
 import ItemRow, { type Item } from '../../components/ItemRow';
 import ItemSheet from '../../components/ItemSheet';
@@ -181,108 +181,173 @@ export default function Show({
         <div
             className={`min-h-screen ${
                 selecting ? (chips.length > 0 ? 'pb-52' : 'pb-40') : chips.length > 0 ? 'pb-36' : 'pb-24'
-            }`}
+            } lg:flex lg:items-start lg:gap-8 lg:px-4 lg:pb-0`}
         >
-            <header className="mx-auto flex max-w-lg items-center gap-3 px-4 pt-6">
-                <div className="flex min-w-0 items-center gap-2">
-                    <Link href="/" aria-label="Back to lists" className="link px-1 text-2xl leading-none no-underline">
-                        ‹
-                    </Link>
-                    <h1 className="truncate text-2xl">{list.name}</h1>
-                </div>
-                <Link
-                    href={`/lists/${list.id}/edit`}
-                    aria-label="Edit list"
-                    className="ml-auto shrink-0 p-1 text-bark hover:text-ink"
+            {(stores.length > 0 || groups.length > 0 || recipes.length > 0) && (
+                <aside
+                    aria-label="Filters"
+                    className="hidden space-y-6 lg:sticky lg:top-0 lg:block lg:max-h-screen lg:w-56 lg:shrink-0 lg:overflow-y-auto lg:py-6"
                 >
-                    <Cog6ToothIcon aria-hidden className="size-7" />
-                </Link>
-            </header>
+                    <TagFacet
+                        noun="store"
+                        options={stores}
+                        chosenId={store?.id ?? null}
+                        onSelect={(id) => remember('store', id)}
+                        onClear={() => forget('store')}
+                    />
+                    <TagFacet
+                        noun="group"
+                        options={groups}
+                        chosenId={group?.id ?? null}
+                        onSelect={(id) => remember('group', id)}
+                        onClear={() => forget('group')}
+                    />
+                    <TagFacet
+                        noun="recipe"
+                        options={recipes}
+                        chosenId={recipe?.id ?? null}
+                        onSelect={setRecipeId}
+                        onClear={() => setRecipeId(null)}
+                    />
+                </aside>
+            )}
 
-            <main className="mx-auto max-w-lg px-4 py-6">
-                <AddItemForm toBuyHere={items.filter((item) => !item.purchased).map((item) => item.id)} onAdd={add} />
+            <div className="lg:max-w-lg lg:min-w-0 lg:flex-1">
+                <header className="mx-auto flex max-w-lg items-center gap-3 px-4 pt-6">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <Link
+                            href="/"
+                            aria-label="Back to lists"
+                            className="link px-1 text-2xl leading-none no-underline"
+                        >
+                            ‹
+                        </Link>
+                        <h1 className="truncate text-2xl">{list.name}</h1>
+                    </div>
+                    <Link
+                        href={`/lists/${list.id}/edit`}
+                        aria-label="Edit list"
+                        className="ml-auto shrink-0 p-1 text-bark hover:text-ink"
+                    >
+                        <Cog6ToothIcon aria-hidden className="size-7" />
+                    </Link>
+                </header>
 
-                {error && <p className="error mb-4">{error}</p>}
+                <main className="mx-auto max-w-lg px-4 py-6">
+                    <AddItemForm
+                        toBuyHere={items.filter((item) => !item.purchased).map((item) => item.id)}
+                        onAdd={add}
+                    />
 
-                {items.length > 0 && (
-                    <ItemFilters filter={filter} onChange={setFilter}>
-                        {canSelect &&
-                            (selecting ? (
+                    {error && <p className="error mb-4">{error}</p>}
+
+                    {items.length > 0 && (
+                        <ItemFilters filter={filter} onChange={setFilter}>
+                            {canSelect &&
+                                (selecting ? (
+                                    <button
+                                        type="button"
+                                        onClick={stopSelecting}
+                                        className="flex shrink-0 cursor-pointer items-center gap-1.5 p-2 text-sm whitespace-nowrap text-bark hover:text-ink"
+                                    >
+                                        Cancel
+                                        <XMarkIcon aria-hidden className="size-6" />
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelecting(true)}
+                                        className="flex shrink-0 cursor-pointer items-center gap-1.5 p-2 text-sm whitespace-nowrap text-bark hover:text-ink"
+                                    >
+                                        Bulk edit
+                                        <PencilSquareIcon aria-hidden className="size-6" />
+                                    </button>
+                                ))}
+                        </ItemFilters>
+                    )}
+
+                    {items.length === 0 ? (
+                        <p className="text-sm text-bark">Nothing here yet. Add the first item above.</p>
+                    ) : visible.length === 0 ? (
+                        <div className="flex items-center justify-between gap-3">
+                            <p className="text-sm text-bark">
+                                {filtering
+                                    ? 'No items match these filters.'
+                                    : `Nothing left to buy${store ? ` at ${store.name}` : ''}${recipe ? ` for ${recipe.name}` : ''}.`}
+                            </p>
+                            {filtering && (
                                 <button
                                     type="button"
-                                    onClick={stopSelecting}
-                                    className="flex shrink-0 cursor-pointer items-center gap-1.5 p-2 text-sm whitespace-nowrap text-bark hover:text-ink"
+                                    onClick={() => setFilter(STARTING_FILTER)}
+                                    className="btn btn-secondary shrink-0 py-2"
                                 >
-                                    Cancel
-                                    <XMarkIcon aria-hidden className="size-6" />
+                                    Clear filters
                                 </button>
-                            ) : (
-                                <button
-                                    type="button"
-                                    onClick={() => setSelecting(true)}
-                                    className="flex shrink-0 cursor-pointer items-center gap-1.5 p-2 text-sm whitespace-nowrap text-bark hover:text-ink"
-                                >
-                                    Bulk edit
-                                    <PencilSquareIcon aria-hidden className="size-6" />
-                                </button>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="space-y-6">
+                            {parts.map((part) => (
+                                <section key={part.title ?? 'all'}>
+                                    {part.title && <h2 className="mb-2 text-lg">{part.title}</h2>}
+                                    <ul aria-label={part.title ?? undefined} className="card divide-y-2 divide-ink">
+                                        {part.items.map((item) => (
+                                            <ItemRow
+                                                key={item.id}
+                                                item={item}
+                                                offered={{ groups, stores }}
+                                                onToggle={toggle}
+                                                onEdit={setEditing}
+                                                selection={
+                                                    selecting
+                                                        ? {
+                                                              selected: selected.has(item.id),
+                                                              onSelect: (on) => select(item, on),
+                                                          }
+                                                        : undefined
+                                                }
+                                            />
+                                        ))}
+                                    </ul>
+                                </section>
                             ))}
-                    </ItemFilters>
-                )}
+                        </div>
+                    )}
+                </main>
 
-                {items.length === 0 ? (
-                    <p className="text-sm text-bark">Nothing here yet. Add the first item above.</p>
-                ) : visible.length === 0 ? (
-                    <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm text-bark">
-                            {filtering
-                                ? 'No items match these filters.'
-                                : `Nothing left to buy${store ? ` at ${store.name}` : ''}${recipe ? ` for ${recipe.name}` : ''}.`}
-                        </p>
-                        {filtering && (
+                {(selecting || chips.length > 0) && (
+                    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-10 flex flex-col items-center gap-3 px-4 lg:sticky lg:bottom-6">
+                        {selecting && (
                             <button
                                 type="button"
-                                onClick={() => setFilter(STARTING_FILTER)}
-                                className="btn btn-secondary shrink-0 py-2"
+                                onClick={() => setBulkEditing(true)}
+                                disabled={chosen.length === 0}
+                                className="btn btn-primary pointer-events-auto px-6"
                             >
-                                Clear filters
+                                Edit {chosen.length} {chosen.length === 1 ? 'item' : 'items'}
                             </button>
                         )}
-                    </div>
-                ) : (
-                    <div className="space-y-6">
-                        {parts.map((part) => (
-                            <section key={part.title ?? 'all'}>
-                                {part.title && <h2 className="mb-2 text-lg">{part.title}</h2>}
-                                <ul aria-label={part.title ?? undefined} className="card divide-y-2 divide-ink">
-                                    {part.items.map((item) => (
-                                        <ItemRow
-                                            key={item.id}
-                                            item={item}
-                                            offered={{ groups, stores }}
-                                            onToggle={toggle}
-                                            onEdit={setEditing}
-                                            selection={
-                                                selecting
-                                                    ? {
-                                                          selected: selected.has(item.id),
-                                                          onSelect: (on) => select(item, on),
-                                                      }
-                                                    : undefined
-                                            }
-                                        />
-                                    ))}
-                                </ul>
-                            </section>
-                        ))}
+                        {chips.length > 0 && (
+                            <div className="flex flex-wrap justify-center gap-2 lg:hidden">
+                                {chips.map((chip) => (
+                                    <ClearFilter
+                                        key={chip.noun}
+                                        noun={chip.noun}
+                                        name={chip.name}
+                                        onClear={chip.clear}
+                                    />
+                                ))}
+                            </div>
+                        )}
                     </div>
                 )}
-            </main>
 
-            <SiteFooter />
+                <SiteFooter />
+            </div>
 
             <nav
                 aria-label="List tools"
-                className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-ink bg-paper px-4 py-3"
+                className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-ink bg-paper px-4 py-3 lg:hidden"
             >
                 <div className="mx-auto flex max-w-lg items-center justify-center gap-4">
                     <TagFilter
@@ -309,28 +374,6 @@ export default function Show({
                 </div>
             </nav>
 
-            {(selecting || chips.length > 0) && (
-                <div className="pointer-events-none fixed inset-x-0 bottom-20 z-10 flex flex-col items-center gap-3 px-4">
-                    {selecting && (
-                        <button
-                            type="button"
-                            onClick={() => setBulkEditing(true)}
-                            disabled={chosen.length === 0}
-                            className="btn btn-primary pointer-events-auto px-6"
-                        >
-                            Edit {chosen.length} {chosen.length === 1 ? 'item' : 'items'}
-                        </button>
-                    )}
-                    {chips.length > 0 && (
-                        <div className="flex flex-wrap justify-center gap-2">
-                            {chips.map((chip) => (
-                                <ClearFilter key={chip.noun} noun={chip.noun} name={chip.name} onClear={chip.clear} />
-                            ))}
-                        </div>
-                    )}
-                </div>
-            )}
-
             {bulkEditing && (
                 <BulkSheet
                     items={chosen}
@@ -344,6 +387,7 @@ export default function Show({
 
             {editing && (
                 <ItemSheet
+                    key={editing.id}
                     item={editing}
                     listId={list.id}
                     groups={groups}
