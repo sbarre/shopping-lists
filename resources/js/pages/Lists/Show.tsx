@@ -381,7 +381,11 @@ export default function Show({
                         {selecting && (
                             <button
                                 type="button"
-                                onClick={() => setBulkEditing(true)}
+                                onClick={() => {
+                                    // A refresh already out would change the selection under the sheet, so drop it...
+                                    writes.current.count++;
+                                    setBulkEditing(true);
+                                }}
                                 disabled={chosen.length === 0}
                                 className="btn btn-primary pointer-events-auto px-6"
                             >

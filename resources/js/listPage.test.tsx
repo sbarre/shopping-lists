@@ -547,6 +547,62 @@ describe('List page kept in step with other people', () => {
         expect(screen.getByText('Crisps')).toBeTruthy();
     });
 
+    it('keeps a tick through a refresh that lands during its countdown', async () => {
+        vi.useFakeTimers();
+        stubServer([eggs, milk]);
+        renderList();
+        await act(async () => {});
+
+        act(() => {
+            fireEvent.click(screen.getByRole('checkbox', { name: 'Mark Eggs as bought' }));
+        });
+        await becomeVisible();
+
+        expect(screen.getByRole('checkbox', { name: 'Mark Eggs as not bought' })).toBeTruthy();
+
+        // Let the countdown finish here, so the tick isn't saved as the page is torn down...
+        await act(async () => vi.advanceTimersByTime(BOUGHT_DELAY_MS));
+        vi.useRealTimers();
+    });
+
+    it('keeps a tick that saved while an older refresh was out', async () => {
+        vi.useFakeTimers();
+        let release = () => {};
+        const { server } = stubServer([eggs, milk]);
+
+        server.hold = new Promise((resolve) => (release = resolve));
+        renderList();
+
+        act(() => {
+            fireEvent.click(screen.getByRole('checkbox', { name: 'Mark Eggs as bought' }));
+        });
+        await act(async () => vi.advanceTimersByTime(BOUGHT_DELAY_MS));
+        expect(screen.queryByText('Eggs')).toBeNull();
+
+        // The refresh sent on appearing answers only now, with Eggs still to buy...
+        await act(async () => release());
+
+        expect(screen.queryByText('Eggs')).toBeNull();
+        vi.useRealTimers();
+    });
+
+    it('drops a refresh that was already out when the bulk sheet opened', async () => {
+        let release = () => {};
+        const { server } = stubServer([milk]);
+
+        server.hold = new Promise((resolve) => (release = resolve));
+        renderList();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Bulk edit' }));
+        await userEvent.click(screen.getByText('Eggs'));
+        await userEvent.click(screen.getByRole('button', { name: 'Edit 1 item' }));
+
+        // The refresh sent on appearing answers now, with Eggs gone elsewhere...
+        await act(async () => release());
+
+        expect(screen.getByRole('heading', { name: 'Edit 1 item' })).toBeTruthy();
+    });
+
     it('tells the open item sheet when someone else changed its item, keeping the draft', async () => {
         const { server, refreshes } = stubServer([eggs, milk]);
         renderList();

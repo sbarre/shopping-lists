@@ -7,6 +7,10 @@ if (typeof window !== 'undefined') {
     window.addEventListener('popstate', () => {
         restored = true;
     });
+    // A restore from history sends no request; any visit that does is an ordinary one...
+    document.addEventListener('inertia:start', () => {
+        restored = false;
+    });
 }
 
 /** True once after a back or forward navigation, then false until the next one. */

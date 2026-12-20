@@ -13,4 +13,12 @@ describe('shownFromHistory', () => {
         expect(shownFromHistory()).toBe(true);
         expect(shownFromHistory()).toBe(false);
     });
+
+    it('is false again once an ordinary visit starts after going back', () => {
+        // Back from one list to another, then the ‹ link home: Home's visit is an ordinary one...
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        document.dispatchEvent(new CustomEvent('inertia:start'));
+
+        expect(shownFromHistory()).toBe(false);
+    });
 });
