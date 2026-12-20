@@ -211,7 +211,8 @@ the `name` prop; no page hard-codes it.
     while the list scrolls, with no dimmed backdrop. It has a close button
     (an x-mark, labelled "Close") at its top right; Escape also closes it,
     but clicking elsewhere on the page doesn't. Clicking another item's edit
-    button switches the panel to that item, dropping unsaved changes.
+    button switches the panel to that item, dropping unsaved changes;
+    clicking the open item's own edit button closes it, as Escape does.
     History opens inside the panel.
 - Mirrors `GET /api/lists/{list}` and the item endpoints.
 

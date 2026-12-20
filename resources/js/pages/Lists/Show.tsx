@@ -302,7 +302,9 @@ export default function Show({
                                                 item={item}
                                                 offered={{ groups, stores }}
                                                 onToggle={toggle}
-                                                onEdit={setEditing}
+                                                onEdit={(chosen) =>
+                                                    setEditing((current) => (current?.id === chosen.id ? null : chosen))
+                                                }
                                                 editing={editing?.id === item.id}
                                                 selection={
                                                     selecting
