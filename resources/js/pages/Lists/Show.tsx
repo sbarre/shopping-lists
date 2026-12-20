@@ -256,7 +256,11 @@ export default function Show({
                                 ) : (
                                     <button
                                         type="button"
-                                        onClick={() => setSelecting(true)}
+                                        onClick={() => {
+                                            // Beside the list on wide screens, an open item panel would sit next to the bulk one...
+                                            setEditing(null);
+                                            setSelecting(true);
+                                        }}
                                         className="flex shrink-0 cursor-pointer items-center gap-1.5 p-2 text-sm whitespace-nowrap text-bark hover:text-ink"
                                     >
                                         Bulk edit

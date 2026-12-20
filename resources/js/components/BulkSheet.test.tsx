@@ -124,6 +124,35 @@ describe('BulkSheet', () => {
         expect(onSaved.mock.lastCall?.[1]).toEqual([]);
     });
 
+    it('starts again from the new selection when it changes while open', async () => {
+        const fetch = stubPatches();
+        const onSaved = vi.fn();
+        const sheet = (items: (typeof milk)[]) => (
+            <BulkSheet
+                items={items}
+                listId={3}
+                groups={[dairy, bakery]}
+                stores={[costco]}
+                onClose={() => {}}
+                onSaved={onSaved}
+            />
+        );
+        const { rerender } = render(sheet([milk, crisps]));
+
+        expect(box('Bakery').checked).toBe(false);
+
+        // Bread, with Bakery, joins the selection beside the open panel...
+        rerender(sheet([milk, crisps, bread]));
+
+        expect(screen.getByRole('heading', { name: 'Edit 3 items' })).toBeTruthy();
+        expect(box('Bakery').indeterminate).toBe(true);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(onSaved).toHaveBeenCalledWith([], []));
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     it("doesn't send items that end up unchanged", async () => {
         const fetch = stubPatches();
         const { onSaved } = renderSheet();

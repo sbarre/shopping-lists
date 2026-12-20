@@ -41,6 +41,11 @@ screen 3) and changes nothing else about items.
   covers it.
 - On wide screens (`ui.md`, screen 3, Wide screens), with no nav bar, it
   floats at the bottom of the list column instead.
+- On wide screens the list stays usable beside the bulk sheet's panel, so
+  the selection can change while it's open: its checkboxes then start again
+  from the new selection, dropping any changes not yet saved. Entering
+  select mode closes the item sheet's panel if it's open, so only one panel
+  shows at a time.
 
 ## The bulk sheet
 

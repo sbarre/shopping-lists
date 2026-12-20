@@ -18,19 +18,31 @@ interface Props {
 
 /** Sets groups and stores on several items at once (intent/bulk_edit.md). */
 export default function BulkSheet({ items, listId, groups, stores, onClose, onSaved }: Props) {
-    const [start] = useState(() => ({
+    const startFrom = (selected: Item[]) => ({
         groups: startingStates(
-            items,
+            selected,
             'groups',
             groups.map((tag) => tag.id),
         ),
         stores: startingStates(
-            items,
+            selected,
             'stores',
             stores.map((tag) => tag.id),
         ),
-    }));
+    });
+    const [start, setStart] = useState(() => startFrom(items));
     const [states, setStates] = useState(start);
+    const selection = items.map((item) => item.id).join();
+    const [startedWith, setStartedWith] = useState(selection);
+
+    // On wide screens the list stays usable beside the panel, so the selection can change while it's open...
+    if (selection !== startedWith) {
+        const restart = startFrom(items);
+
+        setStartedWith(selection);
+        setStart(restart);
+        setStates(restart);
+    }
     const [saving, setSaving] = useState(false);
     const count = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
 
