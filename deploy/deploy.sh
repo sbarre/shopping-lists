@@ -14,7 +14,8 @@ cargo zigbuild --release --target "$TARGET.2.31"
 npm run build
 
 ssh "$DEPLOY_HOST" "mkdir -p $DEPLOY_PATH/resources/views $DEPLOY_PATH/storage/app $DEPLOY_PATH/storage/logs"
-rsync -az --delete public/ "$DEPLOY_HOST:$DEPLOY_PATH/public/"
+# A running dev server leaves public/hot behind, which would point production's pages at it.
+rsync -az --delete --exclude=/hot --delete-excluded public/ "$DEPLOY_HOST:$DEPLOY_PATH/public/"
 rsync -az --delete resources/views/ "$DEPLOY_HOST:$DEPLOY_PATH/resources/views/"
 rsync -az "target/$TARGET/release/shopping-lists" "$DEPLOY_HOST:$DEPLOY_PATH/shopping-lists.new"
 
