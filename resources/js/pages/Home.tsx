@@ -1,7 +1,9 @@
-import { Link } from '@inertiajs/react';
+import { useEffect } from 'react';
+import { Link, router } from '@inertiajs/react';
 import { Cog8ToothIcon } from '@heroicons/react/24/solid';
 
 import SiteFooter from '../components/SiteFooter';
+import { shownFromHistory } from '../historyRestore';
 
 interface List {
     id: number;
@@ -25,6 +27,13 @@ interface Props {
 }
 
 export default function Home({ lists, recipes, name }: Props) {
+    // Back/forward redraws this page from history; fetch the counts fresh (reload keeps state, so no remount)...
+    useEffect(() => {
+        if (shownFromHistory()) {
+            router.reload({ showProgress: false });
+        }
+    }, []);
+
     return (
         <div className="min-h-screen">
             <header className="mx-auto flex max-w-lg items-center justify-between px-4 pt-6">

@@ -1,4 +1,5 @@
 import '../css/app.css';
+import './historyRestore';
 import { createInertiaApp, router } from '@inertiajs/react';
 
 void createInertiaApp({
