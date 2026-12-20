@@ -31,8 +31,7 @@ function renderSheet(offered = { groups: [dairy], stores: [costco] }) {
     const onDeleted = vi.fn();
     const onSaved = vi.fn();
     const onClose = vi.fn();
-
-    render(
+    const sheet = (changedElsewhere: 'changed' | 'removed' | null = null) => (
         <ItemSheet
             item={milk}
             listId={3}
@@ -41,10 +40,17 @@ function renderSheet(offered = { groups: [dairy], stores: [costco] }) {
             onClose={onClose}
             onSaved={onSaved}
             onDeleted={onDeleted}
-        />,
+            changedElsewhere={changedElsewhere}
+        />
     );
+    const { rerender } = render(sheet());
 
-    return { onDeleted, onSaved, onClose };
+    return {
+        onDeleted,
+        onSaved,
+        onClose,
+        rerender: (changedElsewhere: 'changed' | 'removed' | null) => rerender(sheet(changedElsewhere)),
+    };
 }
 
 describe('ItemSheet', () => {
@@ -126,6 +132,32 @@ describe('ItemSheet', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Close' }));
 
         expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('says when someone else changed the item, keeping the draft', async () => {
+        const { rerender } = renderSheet();
+
+        await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' 2%');
+        rerender('changed');
+
+        expect(screen.getByRole('status').textContent).toBe(
+            'Someone else changed this item while you were editing. Saving replaces their changes.',
+        );
+        expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Milk 2%');
+    });
+
+    it('says when the item was taken off the list', () => {
+        const { rerender } = renderSheet();
+
+        rerender('removed');
+
+        expect(screen.getByRole('status').textContent).toBe('Someone took this item off the list.');
+    });
+
+    it('says nothing while no one else has changed the item', () => {
+        renderSheet();
+
+        expect(screen.queryByRole('status')).toBeNull();
     });
 
     it('takes the item off this list after confirming', async () => {

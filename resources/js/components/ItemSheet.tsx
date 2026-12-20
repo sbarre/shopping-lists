@@ -29,13 +29,29 @@ interface Props {
     onClose: () => void;
     onSaved: (item: Item) => void;
     onDeleted: (id: number) => void;
+    /** Set when a refresh shows someone else changed or removed this item while it's open. */
+    changedElsewhere?: 'changed' | 'removed' | null;
 }
+
+const ELSEWHERE = {
+    changed: 'Someone else changed this item while you were editing. Saving replaces their changes.',
+    removed: 'Someone took this item off the list.',
+};
 
 function toggle(list: number[], id: number, checked: boolean): number[] {
     return checked ? [...list, id] : list.filter((entry) => entry !== id);
 }
 
-export default function ItemSheet({ item, listId, groups, stores, onClose, onSaved, onDeleted }: Props) {
+export default function ItemSheet({
+    item,
+    listId,
+    groups,
+    stores,
+    onClose,
+    onSaved,
+    onDeleted,
+    changedElsewhere = null,
+}: Props) {
     const [name, setName] = useState(item.name);
     const [quantity, setQuantity] = useState(item.quantity);
     const [notes, setNotes] = useState(item.notes ?? '');
@@ -124,6 +140,12 @@ export default function ItemSheet({ item, listId, groups, stores, onClose, onSav
                             <h2 className="text-xl">Edit item</h2>
                             <LastUpdatedBy itemId={item.id} />
                         </div>
+
+                        {changedElsewhere && (
+                            <p role="status" className="mb-4 border-2 border-ochre bg-ochre/20 px-3 py-2 text-sm">
+                                {ELSEWHERE[changedElsewhere]}
+                            </p>
+                        )}
 
                         <form onSubmit={save} className="space-y-4">
                             <div className="flex gap-2">
