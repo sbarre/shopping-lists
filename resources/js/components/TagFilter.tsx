@@ -57,6 +57,56 @@ export default function TagFilter({ noun, options, chosenId, onSelect, onClear }
     );
 }
 
+const TITLES = { store: 'Stores', group: 'Groups', recipe: 'Recipes' };
+
+/** The wide-screen sidebar's form of a filter: every option visible as a radio row, "Any" first. */
+export function TagFacet({ noun, options, chosenId, onSelect, onClear }: Props) {
+    const chosen = options.some((option) => option.id === chosenId);
+    const Icon = ICONS[noun];
+
+    if (options.length === 0) {
+        return null;
+    }
+
+    const choices = [{ id: null, name: `Any ${noun}` }, ...options];
+
+    return (
+        <fieldset>
+            <legend className="mb-2 flex items-center gap-2 font-serif text-lg font-semibold">
+                <Icon aria-hidden className="size-5" />
+                {TITLES[noun]}
+            </legend>
+            <div className="divide-y-2 divide-ink border-2 border-ink bg-paper shadow-hard-sm">
+                {choices.map((choice) => {
+                    const checked = choice.id === null ? !chosen : choice.id === chosenId;
+
+                    return (
+                        <label
+                            key={choice.id ?? 'any'}
+                            className={`block cursor-pointer px-3 py-2 text-sm has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-4 has-[:focus-visible]:outline-ochre ${
+                                !checked
+                                    ? 'hover:bg-white'
+                                    : choice.id === null
+                                      ? 'bg-ink text-paper'
+                                      : `font-bold ${CHOSEN[noun]}`
+                            }`}
+                        >
+                            <input
+                                type="radio"
+                                name={`${noun}-facet`}
+                                checked={checked}
+                                onChange={() => (choice.id === null ? onClear() : onSelect(choice.id))}
+                                className="sr-only"
+                            />
+                            {choice.name}
+                        </label>
+                    );
+                })}
+            </div>
+        </fieldset>
+    );
+}
+
 /** The floating button naming a chosen filter, which clears it. */
 export function ClearFilter({ noun, name, onClear }: { noun: Noun; name: string; onClear: () => void }) {
     return (
