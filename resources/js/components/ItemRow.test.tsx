@@ -13,13 +13,17 @@ const milk: Item = {
     stores: [],
 };
 
-function renderRow(item = milk, offered: { groups: Tag[]; stores: Tag[] } = { groups: milk.groups, stores: [] }) {
+function renderRow(
+    item = milk,
+    offered: { groups: Tag[]; stores: Tag[] } = { groups: milk.groups, stores: [] },
+    editing = false,
+) {
     const onToggle = vi.fn();
     const onEdit = vi.fn();
 
     const { unmount } = render(
         <ul>
-            <ItemRow item={item} offered={offered} onToggle={onToggle} onEdit={onEdit} />
+            <ItemRow item={item} offered={offered} onToggle={onToggle} onEdit={onEdit} editing={editing} />
         </ul>,
     );
 
@@ -27,6 +31,18 @@ function renderRow(item = milk, offered: { groups: Tag[]; stores: Tag[] } = { gr
 }
 
 describe('ItemRow', () => {
+    it('marks the row being edited', () => {
+        renderRow(milk, undefined, true);
+
+        expect(screen.getByRole('listitem').getAttribute('aria-current')).toBe('true');
+    });
+
+    it('marks no row while none is being edited', () => {
+        renderRow();
+
+        expect(screen.getByRole('listitem').getAttribute('aria-current')).toBeNull();
+    });
+
     it('toggles only from the checkbox and its padded, row-high tap area', async () => {
         const bought = { ...milk, purchased: true };
         const { onToggle, onEdit } = renderRow(bought);

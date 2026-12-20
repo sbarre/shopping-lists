@@ -96,6 +96,8 @@ export function TagFacet({ noun, options, chosenId, onSelect, onClear }: Props) 
                                 name={`${noun}-facet`}
                                 checked={checked}
                                 onChange={() => (choice.id === null ? onClear() : onSelect(choice.id))}
+                                // A checked radio fires no change, so clicking the chosen option again clears it here...
+                                onClick={() => checked && choice.id !== null && onClear()}
                                 className="sr-only"
                             />
                             {choice.name}

@@ -186,7 +186,7 @@ export default function Show({
             {(stores.length > 0 || groups.length > 0 || recipes.length > 0) && (
                 <aside
                     aria-label="Filters"
-                    className="hidden space-y-6 lg:sticky lg:top-0 lg:block lg:max-h-screen lg:w-56 lg:shrink-0 lg:overflow-y-auto lg:py-6"
+                    className="hidden space-y-6 lg:sticky lg:top-0 lg:block lg:max-h-screen lg:w-60 lg:shrink-0 lg:overflow-y-auto lg:py-6 lg:pr-4"
                 >
                     <TagFacet
                         noun="store"
@@ -298,6 +298,7 @@ export default function Show({
                                                 offered={{ groups, stores }}
                                                 onToggle={toggle}
                                                 onEdit={setEditing}
+                                                editing={editing?.id === item.id}
                                                 selection={
                                                     selecting
                                                         ? {

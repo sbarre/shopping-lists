@@ -83,7 +83,9 @@ the `name` prop; no page hard-codes it.
   after them when the item has notes, the names of the
   item's groups and stores that this list offers (others are left out), and
   an edit button (a pencil-square icon, labelled "Edit <name>") at the
-  right, vertically centred. Bought items are struck through.
+  right, vertically centred. Bought items are struck through. While an
+  item is open in the item sheet, its row is tinted ochre, so it's plain
+  which one is being edited.
 - **Purchase toggle:** the row's checkbox toggles the item bought / not
   bought. Its tap area is the row's full height plus the padding either side
   of the checkbox, for easy tapping on a phone; tapping the name or tags
@@ -197,7 +199,8 @@ the `name` prop; no page hard-codes it.
     lists — "Stores", "Groups", "Recipes", each with its nav bar icon — with
     every option visible: "Any store" / "Any group" / "Any recipe" first,
     then this list's options. Clicking one chooses it, with the same effect
-    and memory as the nav bar's picker; "Any …" clears it. The chosen option
+    and memory as the nav bar's picker; "Any …" clears it, and so does
+    clicking the chosen option again. The chosen option
     is filled in its colour (denim, ochre, terracotta); with none chosen,
     "Any …" is filled dark. A filter the list offers nothing for is left
     out, and with none to show there's no sidebar. The floating buttons

@@ -124,6 +124,24 @@ describe('TagFacet', () => {
         expect(onClear).toHaveBeenCalledOnce();
     });
 
+    it('clears the chosen store when it is clicked again', async () => {
+        const { onSelect, onClear } = renderFacet(7);
+
+        await userEvent.click(screen.getByRole('radio', { name: 'Costco' }));
+
+        expect(onClear).toHaveBeenCalledOnce();
+        expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when "Any store" is clicked while already chosen', async () => {
+        const { onSelect, onClear } = renderFacet(null);
+
+        await userEvent.click(screen.getByRole('radio', { name: 'Any store' }));
+
+        expect(onClear).not.toHaveBeenCalled();
+        expect(onSelect).not.toHaveBeenCalled();
+    });
+
     it('speaks of groups and recipes', () => {
         renderFacet(null, [{ id: 1, name: 'Dairy' }], 'group');
         renderFacet(null, [{ id: 3, name: 'Pancakes' }], 'recipe');

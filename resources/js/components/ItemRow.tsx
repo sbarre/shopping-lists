@@ -27,9 +27,11 @@ interface Props {
     onEdit: (item: Item) => void;
     /** Given in select mode (intent/bulk_edit.md): the whole row selects, and does nothing else. */
     selection?: { selected: boolean; onSelect: (selected: boolean) => void };
+    /** True while this item is open in the item sheet. */
+    editing?: boolean;
 }
 
-export default function ItemRow({ item, offered, onToggle, onEdit, selection }: Props) {
+export default function ItemRow({ item, offered, onToggle, onEdit, selection, editing = false }: Props) {
     const tags = [
         ...item.groups.filter((group) => offered.groups.some((tag) => tag.id === group.id)),
         ...item.stores.filter((store) => offered.stores.some((tag) => tag.id === store.id)),
@@ -114,7 +116,7 @@ export default function ItemRow({ item, offered, onToggle, onEdit, selection }: 
     }
 
     return (
-        <li>
+        <li aria-current={editing || undefined} className={editing ? 'bg-ochre/30' : undefined}>
             <div className="relative isolate flex items-stretch gap-1 pr-2">
                 {ticking && (
                     <span
