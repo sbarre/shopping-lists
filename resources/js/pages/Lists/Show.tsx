@@ -94,6 +94,7 @@ export default function Show({
     }, [selecting, bulkEditing]);
 
     function stopSelecting() {
+        setBulkEditing(false);
         setSelecting(false);
         setSelected(new Set());
     }

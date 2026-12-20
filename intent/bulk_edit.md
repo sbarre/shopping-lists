@@ -27,7 +27,9 @@ screen 3) and changes nothing else about items.
   a tap can't do anything else. Everything starts deselected.
 - **Leaving.** The entry button becomes "Cancel" with an x-mark icon;
   tapping it, or pressing Escape, leaves select mode and clears
-  the selection. Saving a bulk edit also leaves select mode.
+  the selection, closing the bulk sheet too if it's open (on wide screens
+  "Cancel" stays reachable beside it). Saving a bulk edit also leaves
+  select mode.
 - **Filters** keep working in select mode. An item that leaves the view
   (filtered out) is deselected, so a bulk edit never touches items the user
   can't see. Adding an item still works; the new item isn't selected.
