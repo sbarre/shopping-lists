@@ -116,6 +116,11 @@ One screen creates and edits a recipe. Top to bottom:
   recipe has no list. Each says what happened ("Added 3 items to Weekly",
   "Marked 3 items bought on Weekly"). A "Delete recipe" button at the
   bottom asks first, then goes Home.
+- **Wide screens (1024px and up):** the page sits against the left edge in
+  two columns instead of one centred column: the form (1–3) on the left
+  with "Delete recipe" below it, and the typeahead and items (4) on the
+  right. Nothing is pinned; the page scrolls as a whole. Below that width
+  it's the single column above.
 
 ### List page — `/lists/{list}`
 

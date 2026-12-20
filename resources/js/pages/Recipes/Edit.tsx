@@ -168,14 +168,14 @@ export default function Edit({ recipe, lists }: Props) {
 
     return (
         <div className="min-h-screen">
-            <header className="mx-auto flex max-w-lg items-center gap-2 px-4 pt-6">
+            <header className="mx-auto flex max-w-lg items-center gap-2 px-4 pt-6 lg:mx-0">
                 <Link href="/" aria-label="Back to home" className="link px-1 text-2xl leading-none no-underline">
                     ‹
                 </Link>
                 <h1 className="text-2xl">{saved ? saved.name : 'New recipe'}</h1>
             </header>
 
-            <main className="mx-auto max-w-lg space-y-6 px-4 py-6">
+            <main className="mx-auto max-w-lg space-y-6 px-4 py-6 lg:mx-0 lg:grid lg:max-w-[68rem] lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-6 lg:space-y-0">
                 <form onSubmit={save} className="card space-y-4 p-6">
                     <div>
                         <label htmlFor="name" className="label">
@@ -287,7 +287,8 @@ export default function Edit({ recipe, lists }: Props) {
                     )}
                 </form>
 
-                <section className="space-y-4">
+                {/* On wide screens the items sit beside the form, spanning its row and the delete button's... */}
+                <section className="space-y-4 lg:row-span-2">
                     <form
                         onSubmit={(event) => {
                             event.preventDefault();
@@ -334,7 +335,7 @@ export default function Edit({ recipe, lists }: Props) {
                 )}
             </main>
 
-            <SiteFooter />
+            <SiteFooter className="lg:mx-0" />
         </div>
     );
 }
