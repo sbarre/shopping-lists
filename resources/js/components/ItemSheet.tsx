@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { XMarkIcon } from '@heroicons/react/24/solid';
 import { Link } from '@inertiajs/react';
 
 import { api, errorMessage } from '../api';
@@ -89,14 +90,25 @@ export default function ItemSheet({ item, listId, groups, stores, onClose, onSav
     }
 
     return (
-        <div className="fixed inset-0 z-10 flex items-end justify-center bg-ink/50" onClick={onClose}>
+        <div
+            className="fixed inset-0 z-10 flex items-end justify-center bg-ink/50 lg:sticky lg:inset-auto lg:top-6 lg:z-auto lg:block lg:w-80 lg:shrink-0 lg:bg-transparent"
+            onClick={onClose}
+        >
             <div
-                className="w-full max-w-lg border-2 border-b-0 border-ink bg-paper p-6 pb-8 shadow-[0_-4px_0_0_var(--color-ink)]"
+                className="relative w-full max-w-lg border-2 border-b-0 border-ink bg-paper p-6 pb-8 shadow-[0_-4px_0_0_var(--color-ink)] lg:max-h-[calc(100vh-3rem)] lg:max-w-none lg:overflow-y-auto lg:border-b-2 lg:pb-6 lg:shadow-hard"
                 onClick={(event) => event.stopPropagation()}
             >
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close"
+                    className="absolute top-5 right-5 hidden cursor-pointer text-bark hover:text-ink lg:block"
+                >
+                    <XMarkIcon aria-hidden className="size-6" />
+                </button>
                 {showingHistory ? (
                     <div className="space-y-4">
-                        <h2 className="truncate text-xl">History of {item.name}</h2>
+                        <h2 className="truncate text-xl lg:pr-8">History of {item.name}</h2>
                         <ItemHistory itemId={item.id} listId={listId} />
                         <button
                             type="button"
@@ -108,7 +120,7 @@ export default function ItemSheet({ item, listId, groups, stores, onClose, onSav
                     </div>
                 ) : (
                     <>
-                        <div className="mb-4 flex flex-wrap items-baseline gap-x-3">
+                        <div className="mb-4 flex flex-wrap items-baseline gap-x-3 lg:pr-8">
                             <h2 className="text-xl">Edit item</h2>
                             <LastUpdatedBy itemId={item.id} />
                         </div>

@@ -159,6 +159,17 @@ describe('BulkSheet', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
+    it('closes without saving from the Close button', async () => {
+        const fetch = stubPatches();
+        const { onClose } = renderSheet();
+
+        await userEvent.click(box('Costco'));
+        await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('says "item" for one', () => {
         stubPatches();
         renderSheet([milk]);

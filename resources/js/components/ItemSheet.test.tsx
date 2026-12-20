@@ -108,6 +108,26 @@ describe('ItemSheet', () => {
         expect(fetch).not.toHaveBeenCalledWith('/api/lists/3/items/7', expect.objectContaining({ method: 'PATCH' }));
     });
 
+    it('closes without saving from the Close button', async () => {
+        const { onClose } = renderSheet();
+
+        await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' 2%');
+        await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(fetch).not.toHaveBeenCalledWith('/api/lists/3/items/7', expect.objectContaining({ method: 'PATCH' }));
+    });
+
+    it('offers Close in the history too', async () => {
+        fetch.mockImplementation(() => Promise.resolve(new Response('[]')));
+        const { onClose } = renderSheet();
+
+        await userEvent.click(screen.getByRole('button', { name: 'History' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+
     it('takes the item off this list after confirming', async () => {
         const confirm = vi.fn(() => true);
         vi.stubGlobal('confirm', confirm);

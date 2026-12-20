@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { XMarkIcon } from '@heroicons/react/24/solid';
 
 import { api } from '../api';
 import { nextState, retag, startingStates, type TagKind, type TagState } from '../bulkEdit';
@@ -113,12 +114,23 @@ export default function BulkSheet({ items, listId, groups, stores, onClose, onSa
     }
 
     return (
-        <div className="fixed inset-0 z-20 flex items-end justify-center bg-ink/50" onClick={onClose}>
+        <div
+            className="fixed inset-0 z-20 flex items-end justify-center bg-ink/50 lg:sticky lg:inset-auto lg:top-6 lg:z-auto lg:block lg:w-80 lg:shrink-0 lg:bg-transparent"
+            onClick={onClose}
+        >
             <div
-                className="w-full max-w-lg border-2 border-b-0 border-ink bg-paper p-6 pb-8 shadow-[0_-4px_0_0_var(--color-ink)]"
+                className="relative w-full max-w-lg border-2 border-b-0 border-ink bg-paper p-6 pb-8 shadow-[0_-4px_0_0_var(--color-ink)] lg:max-h-[calc(100vh-3rem)] lg:max-w-none lg:overflow-y-auto lg:border-b-2 lg:pb-6 lg:shadow-hard"
                 onClick={(event) => event.stopPropagation()}
             >
-                <h2 className="mb-4 text-xl">Edit {count}</h2>
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close"
+                    className="absolute top-5 right-5 hidden cursor-pointer text-bark hover:text-ink lg:block"
+                >
+                    <XMarkIcon aria-hidden className="size-6" />
+                </button>
+                <h2 className="mb-4 text-xl lg:pr-8">Edit {count}</h2>
 
                 <form onSubmit={save} className="space-y-4">
                     {section('groups', 'Groups', groups)}
