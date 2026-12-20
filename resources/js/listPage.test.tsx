@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -456,5 +456,197 @@ describe('Bulk edit on the list page', () => {
         expect((screen.getByRole('checkbox', { name: 'Select Milk' }) as HTMLInputElement).checked).toBe(true);
         expect((screen.getByRole('checkbox', { name: 'Select Eggs' }) as HTMLInputElement).checked).toBe(false);
         expect(within(screen.getByRole('list')).getAllByText('Costco')).toHaveLength(1);
+    });
+});
+
+describe('List page kept in step with other people', () => {
+    const costco = { id: 1, name: 'Costco' };
+    const eggs = entry(7, 'Eggs', false);
+    const milk = entry(8, 'Milk', false);
+
+    /** Serves the list's items (or a failure status); echoes PATCHes and answers POSTs with `added`. */
+    function stubServer(items: ReturnType<typeof entry>[], added?: ReturnType<typeof entry>) {
+        const server = { items, status: 200, hold: null as Promise<void> | null };
+        const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+            if (url === `/api/lists/${list.id}`) {
+                const answer = { status: server.status, items: server.items };
+
+                await server.hold;
+
+                return answer.status === 200
+                    ? new Response(JSON.stringify({ ...list, items: answer.items }))
+                    : new Response('{}', { status: answer.status });
+            }
+
+            if (init?.method === 'POST' && added) {
+                return new Response(JSON.stringify(added), { status: 201 });
+            }
+
+            return new Response('[]');
+        });
+
+        vi.stubGlobal('fetch', fetch);
+
+        return { server, refreshes: () => fetch.mock.calls.filter(([url]) => url === `/api/lists/${list.id}`).length };
+    }
+
+    function renderList(items = [eggs, milk]) {
+        render(
+            <Show
+                list={list}
+                items={items}
+                groups={[]}
+                stores={[costco]}
+                recipes={[]}
+                storeFilter={null}
+                groupFilter={null}
+            />,
+        );
+    }
+
+    async function becomeVisible() {
+        await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('shows changes made elsewhere as soon as it appears', async () => {
+        stubServer([{ ...eggs, purchased: true }, milk]);
+        renderList();
+
+        await waitFor(() => expect(screen.queryByText('Eggs')).toBeNull());
+        expect(screen.getByText('Milk')).toBeTruthy();
+    });
+
+    it('refreshes at once when the page becomes visible again', async () => {
+        const { server, refreshes } = stubServer([eggs, milk]);
+        renderList();
+        await waitFor(() => expect(refreshes()).toBe(1));
+
+        server.items = [eggs, milk, entry(9, 'Bread', false)];
+        await becomeVisible();
+
+        expect(await screen.findByText('Bread')).toBeTruthy();
+    });
+
+    it('drops a refresh that overlaps a change of its own', async () => {
+        let release = () => {};
+        const { server } = stubServer([eggs, milk], entry(3, 'Crisps', false));
+
+        server.hold = new Promise((resolve) => (release = resolve));
+        renderList();
+
+        await userEvent.type(screen.getByRole('combobox', { name: 'Item name' }), 'Crisps{Enter}');
+        expect(await screen.findByText('Crisps')).toBeTruthy();
+
+        // The refresh sent on appearing answers only now, without the item just added...
+        await act(async () => release());
+
+        expect(screen.getByText('Crisps')).toBeTruthy();
+    });
+
+    it('tells the open item sheet when someone else changed its item, keeping the draft', async () => {
+        const { server, refreshes } = stubServer([eggs, milk]);
+        renderList();
+        await waitFor(() => expect(refreshes()).toBe(1));
+
+        await userEvent.click(screen.getByRole('button', { name: 'Edit Eggs' }));
+        await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' large');
+
+        server.items = [{ ...eggs, name: 'Free-range eggs' }, milk];
+        await becomeVisible();
+
+        expect((await screen.findByRole('status')).textContent).toBe(
+            'Someone else changed this item while you were editing. Saving replaces their changes.',
+        );
+        expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Eggs large');
+    });
+
+    it('says when the list is no longer available, and stops refreshing', async () => {
+        const { server, refreshes } = stubServer([eggs, milk]);
+
+        server.status = 404;
+        renderList();
+
+        expect(await screen.findByText('This list is no longer available.')).toBeTruthy();
+
+        await becomeVisible();
+        expect(refreshes()).toBe(1);
+    });
+
+    it('holds refreshes while the bulk sheet is open, and refreshes when it closes', async () => {
+        const { refreshes } = stubServer([eggs, milk]);
+        renderList();
+        await waitFor(() => expect(refreshes()).toBe(1));
+
+        await userEvent.click(screen.getByRole('button', { name: 'Bulk edit' }));
+        await userEvent.click(screen.getByText('Eggs'));
+        await userEvent.click(screen.getByRole('button', { name: 'Edit 1 item' }));
+        await becomeVisible();
+        expect(refreshes()).toBe(1);
+
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(refreshes()).toBe(2));
+    });
+});
+
+describe('List page panels', () => {
+    const costco = { id: 1, name: 'Costco' };
+    const eggs = entry(7, 'Eggs', false);
+    const milk = entry(8, 'Milk', false);
+
+    function renderList() {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('[]'))),
+        );
+        render(
+            <Show
+                list={list}
+                items={[eggs, milk]}
+                groups={[]}
+                stores={[costco]}
+                recipes={[]}
+                storeFilter={null}
+                groupFilter={null}
+            />,
+        );
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("closes the item sheet from the open item's own edit button, and switches from another's", async () => {
+        renderList();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Edit Eggs' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Edit Milk' }));
+        expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Milk');
+
+        await userEvent.click(screen.getByRole('button', { name: 'Edit Milk' }));
+        expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    });
+
+    it('closes the item sheet when entering select mode', async () => {
+        renderList();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Edit Eggs' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Bulk edit' }));
+
+        expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    });
+
+    it('closes the bulk sheet when Cancel leaves select mode', async () => {
+        renderList();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Bulk edit' }));
+        await userEvent.click(screen.getByText('Eggs'));
+        await userEvent.click(screen.getByRole('button', { name: 'Edit 1 item' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        expect(screen.queryByRole('heading', { name: /^Edit \d/ })).toBeNull();
     });
 });

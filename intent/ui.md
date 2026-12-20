@@ -48,8 +48,21 @@ exception is the store and group filters, per-device preferences (see
   wide-screen columns aside: its list column still is), and text fields
   and dropdowns use 16px text — below that, phones zoom in when one is
   focused and stay zoomed.
-- **No real-time.** Changes made by other household members appear on next
-  load/refresh; live sync is out of scope.
+- **Polling, not real-time.** The list page (screen 3) picks up other
+  household members' changes by fetching its items again (`GET
+  /api/lists/{list}`) as soon as it appears, every 15 seconds while it's
+  visible, and at once when it becomes visible again (tab switched back,
+  phone unlocked); nothing is fetched while it's hidden. The fresh items
+  replace the page's own, unless one of the user's own changes started or
+  finished while the fetch was out, or is still being saved: then that
+  fetch is dropped and the next one catches up, so a refresh never undoes
+  what the user just did. Refreshes wait while the bulk sheet is open and
+  run as soon as it closes. A failed fetch is ignored; if the list is no
+  longer available (`404`) or the user has been signed out (`401`), the
+  page says "This list is no longer available." or "You've been signed out.
+  Reload to sign in." and stops refreshing. Other pages show the server's
+  data as of their visit; Home also reloads it when reached by going back
+  or forward. Push/websockets are out of scope.
 
 ## Screens
 
@@ -153,7 +166,12 @@ the `name` prop; no page hard-codes it.
   updated by <name>" — the actor of the item's newest visible event ("a
   former user" once that account is deleted). It's loaded when the sheet opens, from `GET
   /api/items/{item}/events`, and shows nothing until then or if loading
-  fails. Mirrors `PATCH` / `DELETE /api/lists/{list}/items/{item}`.
+  fails. If a refresh shows that someone else changed the open item's
+  name, quantity, notes, groups or stores, the sheet keeps the user's draft
+  and says "Someone else changed this item while you were editing. Saving
+  replaces their changes."; if the item has left the list, "Someone took
+  this item off the list." Mirrors `PATCH` / `DELETE
+  /api/lists/{list}/items/{item}`.
 - Header: back to home, list name, and at the right an edit link (a
   cog-6-tooth icon, labelled "Edit list", → screen 5).
 - Nav bar, centred, in this order: the store filter (a building-storefront

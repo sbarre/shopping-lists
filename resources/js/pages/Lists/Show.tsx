@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Cog6ToothIcon, PencilSquareIcon, XMarkIcon } from '@heroicons/react/24/solid';
 
 import { api, errorMessage } from '../../api';
 import { filterItems, STARTING_FILTER } from '../../itemFilters';
 import { toBuyFirst } from '../../sort';
+import { usePollWhileVisible } from '../../pollWhileVisible';
 
 import ItemFilters from '../../components/ItemFilters';
 import TagFilter, { ClearFilter, TagFacet } from '../../components/TagFilter';
@@ -50,6 +51,10 @@ export default function Show({
     const [items, setItems] = useState(initialItems);
     const [editing, setEditing] = useState<Item | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // Set when refreshing can't go on (list gone, signed out); refreshing stops...
+    const [syncStopped, setSyncStopped] = useState<string | null>(null);
+    // Our own writes, counted as they start and finish, so a refresh that overlaps one is dropped...
+    const writes = useRef({ count: 0, inFlight: 0 });
     const [filter, setFilter] = useState(STARTING_FILTER);
     // A remembered store or group applies only on lists that offer it...
     const store = stores.find((tag) => tag.id === rememberedStore);
@@ -114,6 +119,7 @@ export default function Show({
     }
 
     function bulkSaved(saved: Item[], failed: number[]) {
+        writes.current.count++;
         setItems((current) => current.map((entry) => saved.find((item) => item.id === entry.id) ?? entry));
         setBulkEditing(false);
 
@@ -146,10 +152,55 @@ export default function Show({
         router.delete(`/${noun}-filter`, { preserveState: true, preserveScroll: true });
     }
 
+    function beginWrite() {
+        writes.current.count++;
+        writes.current.inFlight++;
+    }
+
+    function endWrite() {
+        writes.current.count++;
+        writes.current.inFlight--;
+    }
+
+    async function refresh() {
+        const sentAfter = writes.current.count;
+        let response: Response;
+
+        try {
+            response = await fetch(`/api/lists/${list.id}`, { headers: { Accept: 'application/json' } });
+        } catch {
+            return;
+        }
+
+        if (response.status === 404 || response.status === 401) {
+            setSyncStopped(
+                response.status === 404
+                    ? 'This list is no longer available.'
+                    : "You've been signed out. Reload to sign in.",
+            );
+
+            return;
+        }
+
+        if (!response.ok) {
+            return;
+        }
+
+        const body = (await response.json().catch(() => null)) as { items?: Item[] } | null;
+
+        // A reply without items counts as a failed refresh, never as an empty list...
+        if (Array.isArray(body?.items) && writes.current.count === sentAfter && writes.current.inFlight === 0) {
+            setItems(body.items);
+        }
+    }
+
+    usePollWhileVisible(refresh, 15000, !bulkEditing && !syncStopped);
+
     async function toggle(item: Item, purchased: boolean) {
         setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, purchased } : entry)));
 
-        const response = await api(`/api/lists/${list.id}/items/${item.id}`, 'PATCH', { purchased });
+        beginWrite();
+        const response = await api(`/api/lists/${list.id}/items/${item.id}`, 'PATCH', { purchased }).finally(endWrite);
 
         if (!response.ok) {
             setItems((current) =>
@@ -162,7 +213,8 @@ export default function Show({
     async function add(item: NewItem): Promise<boolean> {
         setError(null);
 
-        const response = await api(`/api/lists/${list.id}/items`, 'POST', item);
+        beginWrite();
+        const response = await api(`/api/lists/${list.id}/items`, 'POST', item).finally(endWrite);
 
         if (!response.ok) {
             setError(await errorMessage(response, 'Could not add the item.'));
@@ -241,6 +293,7 @@ export default function Show({
                     />
 
                     {error && <p className="error mb-4">{error}</p>}
+                    {syncStopped && <p className="error mb-4">{syncStopped}</p>}
 
                     {items.length > 0 && (
                         <ItemFilters filter={filter} onChange={setFilter}>
@@ -401,11 +454,14 @@ export default function Show({
                     groups={groups}
                     stores={stores}
                     onClose={() => setEditing(null)}
+                    changedElsewhere={changedElsewhere(editing, items)}
                     onSaved={(saved) => {
+                        writes.current.count++;
                         setItems((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
                         setEditing(null);
                     }}
                     onDeleted={(id) => {
+                        writes.current.count++;
                         setItems((current) => current.filter((entry) => entry.id !== id));
                         setEditing(null);
                     }}
@@ -413,6 +469,29 @@ export default function Show({
             )}
         </div>
     );
+}
+
+/** Whether someone else changed or removed the item open in the sheet, judged by the fields the sheet edits. */
+function changedElsewhere(opened: Item, items: Item[]): 'changed' | 'removed' | null {
+    const now = items.find((item) => item.id === opened.id);
+    const ids = (tags: Tag[]) =>
+        tags
+            .map((tag) => tag.id)
+            .sort((a, b) => a - b)
+            .join();
+
+    if (!now) {
+        return 'removed';
+    }
+
+    const differs =
+        now.name !== opened.name ||
+        now.quantity !== opened.quantity ||
+        (now.notes ?? null) !== (opened.notes ?? null) ||
+        ids(now.groups) !== ids(opened.groups) ||
+        ids(now.stores) !== ids(opened.stores);
+
+    return differs ? 'changed' : null;
 }
 
 /**
